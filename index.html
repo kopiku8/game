@@ -1,0 +1,188 @@
+<!DOCTYPE html>
+<html lang="ms">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Cozy Coffee Shop 3D — Kafe Kopi & Radio Langsung</title>
+  <meta name="description" content="Game kafe kopi santai 3D gaya PS3 dibina dengan Three.js dan strim radio dalam talian percuma termasuk ERA FM." />
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='16' fill='%232c1b11'/%3E%3Ctext x='50%25' y='54%25' text-anchor='middle' dominant-baseline='middle' font-size='36'%3E%E2%98%95%3C/text%3E%3C/svg%3E" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@500;600&family=Playfair+Display:ital,wght@0,600;0,700;1,600&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="./style.css" />
+
+  <script type="importmap">
+    {
+      "imports": {
+        "three": "https://unpkg.com/three@0.170.0/build/three.module.js",
+        "three/addons/": "https://unpkg.com/three@0.170.0/examples/jsm/"
+      }
+    }
+  </script>
+</head>
+<body>
+  <div id="scene-container" aria-label="Dunia 3D Cozy Coffee Shop"></div>
+
+  <div id="loading-overlay" class="loading-overlay">
+    <div class="loading-card">
+      <div class="loading-cup" aria-hidden="true">
+        <div class="steam-line"></div>
+        <div class="steam-line"></div>
+        <div class="steam-line"></div>
+        <div class="cup-body"></div>
+        <div class="cup-saucer"></div>
+      </div>
+      <h1 class="loading-title">Kafe Kopi Santai 3D</h1>
+      <p class="loading-subtitle">Menyediakan mesin espreso, tekstur kayu &amp; radio langsung...</p>
+      <div class="loading-bar-track">
+        <div id="loading-bar-fill" class="loading-bar-fill"></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- 3D-tracked floating overlays (order bubble, tooltips, coin pops) -->
+  <div id="world-overlay" class="world-overlay" aria-hidden="true">
+    <div id="customer-bubble" class="customer-bubble hidden">
+      <div class="bubble-header">
+        <span id="bubble-drink-icon" class="bubble-icon">☕</span>
+        <span id="bubble-drink-name" class="bubble-name">Latte</span>
+      </div>
+      <div id="bubble-steps" class="bubble-steps"></div>
+    </div>
+    <div id="hover-tooltip" class="hover-tooltip hidden"></div>
+    <div id="popups-layer" class="popups-layer"></div>
+  </div>
+
+  <!-- Minimalist Warm Glassmorphism HUD -->
+  <header class="hud-top">
+    <div class="glass-panel brand-stats">
+      <div class="brand-mark">
+        <span class="brand-icon" aria-hidden="true">☕</span>
+        <div class="brand-text">
+          <span class="brand-name">Kopi Santai</span>
+          <span class="brand-tag">Kafe 3D</span>
+        </div>
+      </div>
+      <div class="stats-divider"></div>
+      <div class="stat-item" title="Jumlah jualan kafe">
+        <span class="stat-icon" aria-hidden="true">💵</span>
+        <div class="stat-info">
+          <span class="stat-label">Wang</span>
+          <span id="stat-coins" class="stat-value">RM 0.00</span>
+        </div>
+      </div>
+      <div class="stat-item" title="Pesanan berjaya disiapkan">
+        <span class="stat-icon" aria-hidden="true">📦</span>
+        <div class="stat-info">
+          <span class="stat-label">Siap</span>
+          <span id="stat-orders" class="stat-value">0</span>
+        </div>
+      </div>
+      <div class="stat-item" title="Reputasi kafe anda">
+        <span class="stat-icon" aria-hidden="true">⭐</span>
+        <div class="stat-info">
+          <span class="stat-label">Bintang</span>
+          <span id="stat-stars" class="stat-value">0.0</span>
+        </div>
+      </div>
+    </div>
+
+    <div class="top-right-controls">
+      <button id="btn-sfx-toggle" class="glass-btn icon-btn" type="button" title="Tutup / Buka Kesan Bunyi (SFX)" aria-label="Tutup atau buka kesan bunyi">
+        <span id="sfx-icon" aria-hidden="true">🔊</span>
+        <span class="btn-label">SFX</span>
+      </button>
+    </div>
+  </header>
+
+  <!-- Step Prompt Banner (Top Center) -->
+  <section id="step-banner" class="glass-panel step-banner" aria-live="polite">
+    <span id="step-badge" class="step-badge">MENUNGGU</span>
+    <span id="step-text" class="step-text">Pelanggan sedang masuk ke kafe...</span>
+    <div id="action-progress" class="action-progress hidden">
+      <div class="progress-track">
+        <div id="action-progress-fill" class="progress-fill"></div>
+      </div>
+      <span id="action-progress-label" class="progress-label">0%</span>
+    </div>
+  </section>
+
+  <!-- Active Order Card (Left Side) -->
+  <aside id="order-card" class="glass-panel order-card hidden" aria-label="Pesanan pelanggan semasa">
+    <div class="order-card-head">
+      <span class="order-eyebrow">Pesanan Semasa</span>
+      <span id="order-price" class="order-price">RM 10.00</span>
+    </div>
+    <div class="order-drink-row">
+      <span id="order-icon" class="order-icon" aria-hidden="true">☕</span>
+      <div>
+        <h2 id="order-name" class="order-name">Latte</h2>
+        <p id="order-customer-name" class="order-customer">Pelanggan: Aina</p>
+      </div>
+    </div>
+    <ol id="order-checklist" class="order-checklist"></ol>
+  </aside>
+
+  <!-- Bottom Bar: Camera Presets + Live Online Radio Player -->
+  <footer class="hud-bottom">
+    <nav class="glass-panel camera-nav" aria-label="Pilihan sudut kamera">
+      <button class="cam-btn active" type="button" data-cam="counter">Kaunter</button>
+      <button class="cam-btn" type="button" data-cam="machine">Mesin Kopi</button>
+      <button class="cam-btn" type="button" data-cam="cafe">Ruangan Kafe</button>
+    </nav>
+
+    <!-- Cozy Free Online Radio Widget (ERA FM Default) -->
+    <section id="radio-panel" class="glass-panel radio-panel" aria-label="Pemain Radio Dalam Talian">
+      <div class="radio-compact-row">
+        <button id="radio-play-btn" class="radio-play-btn" type="button" title="Main / Henti Radio" aria-label="Main atau hentikan radio">
+          <span id="radio-play-icon" aria-hidden="true">▶</span>
+        </button>
+
+        <div class="radio-meta">
+          <div class="radio-title-row">
+            <span id="radio-station-name" class="radio-station-name">ERA FM</span>
+            <span id="radio-freq" class="radio-freq">103.3</span>
+            <span id="radio-eq" class="radio-eq" aria-hidden="true">
+              <i></i><i></i><i></i><i></i>
+            </span>
+          </div>
+          <span id="radio-status" class="radio-status">Tekan ▶ untuk strim langsung</span>
+        </div>
+
+        <div class="radio-actions">
+          <button id="radio-prev-btn" class="radio-mini-btn" type="button" title="Stesen sebelum" aria-label="Stesen sebelumnya">‹</button>
+          <button id="radio-next-btn" class="radio-mini-btn" type="button" title="Stesen seterusnya" aria-label="Stesen seterusnya">›</button>
+          <button id="radio-expand-btn" class="radio-mini-btn" type="button" title="Pilih stesen radio &amp; volum" aria-expanded="false" aria-controls="radio-drawer" aria-label="Buka senarai stesen radio">☰</button>
+        </div>
+      </div>
+
+      <div id="radio-drawer" class="radio-drawer hidden">
+        <div class="radio-drawer-row">
+          <label for="radio-station-select" class="radio-label">Stesen Radio</label>
+          <select id="radio-station-select" class="radio-select"></select>
+        </div>
+
+        <div class="radio-drawer-row radio-vol-row">
+          <label for="radio-volume" class="radio-label">Volum</label>
+          <input id="radio-volume" class="radio-slider" type="range" min="0" max="1" step="0.01" value="0.6" />
+          <span id="radio-vol-val" class="radio-vol-val">60%</span>
+          <button id="radio-mute-btn" class="radio-mini-btn" type="button" title="Senyap / Buka radio" aria-label="Senyap atau buka radio">🔊</button>
+        </div>
+
+        <div class="radio-custom-row">
+          <input id="radio-custom-url" class="radio-input" type="url" placeholder="Pautan strim MP3/AAC (pilihan)..." autocomplete="off" />
+          <button id="radio-custom-btn" class="radio-add-btn" type="button">Guna</button>
+        </div>
+        <p class="radio-note">Strim percuma HTTPS. Anda juga boleh klik <strong>Radio 3D</strong> di rak kafe.</p>
+      </div>
+    </section>
+  </footer>
+
+  <!-- Gentle First-Interaction Welcome Toast -->
+  <div id="audio-toast" class="audio-toast hidden" role="status">
+    <span>Klik mana-mana butang ▶ pada radio untuk dengar <strong>ERA FM</strong> secara langsung.</span>
+  </div>
+
+  <script type="module" src="./main.js"></script>
+</body>
+</html>

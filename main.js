@@ -157,16 +157,16 @@ const CUSTOMER_NAMES = [
 
 const CAMERA_PRESETS = {
   counter: {
-    pos: new THREE.Vector3(0.45, 2.35, 3.85),
-    target: new THREE.Vector3(-0.35, 1.32, -0.55),
+    pos: new THREE.Vector3(-0.04, 2.08, -2.88),
+    target: new THREE.Vector3(-0.02, 1.24, 0.45),
   },
   machine: {
-    pos: new THREE.Vector3(-1.35, 1.88, 1.48),
-    target: new THREE.Vector3(-1.35, 1.28, -0.78),
+    pos: new THREE.Vector3(1.08, 1.72, -1.58),
+    target: new THREE.Vector3(1.04, 1.28, 0.02),
   },
   cafe: {
-    pos: new THREE.Vector3(3.85, 3.25, 4.95),
-    target: new THREE.Vector3(-0.4, 1.15, -0.25),
+    pos: new THREE.Vector3(-2.65, 2.75, -2.85),
+    target: new THREE.Vector3(0.35, 1.12, 2.2),
   },
 };
 
@@ -678,7 +678,7 @@ function finalizeTexture(canvas, { color = false, repeat = [1, 1] } = {}) {
   tex.wrapS = THREE.RepeatWrapping;
   tex.wrapT = THREE.RepeatWrapping;
   tex.repeat.set(repeat[0], repeat[1]);
-  tex.anisotropy = 8;
+  tex.anisotropy = 2;
   if (color) tex.colorSpace = THREE.SRGBColorSpace;
   tex.needsUpdate = true;
   return tex;
@@ -691,7 +691,7 @@ function createWoodPBR({
   repeat = [1, 1],
   vertical = false,
 } = {}) {
-  const size = 512;
+  const size = 256;
   const diff = makeCanvas(size, size);
   const bump = makeCanvas(size, size);
   const rough = makeCanvas(size, size);
@@ -773,7 +773,7 @@ function createWoodPBR({
 }
 
 function createTilePBR(repeat = [6, 6]) {
-  const size = 512;
+  const size = 256;
   const diff = makeCanvas(size, size);
   const bump = makeCanvas(size, size);
   const rough = makeCanvas(size, size);
@@ -821,7 +821,7 @@ function createTilePBR(repeat = [6, 6]) {
 }
 
 function createBrickPBR(repeat = [4, 2]) {
-  const size = 512;
+  const size = 256;
   const diff = makeCanvas(size, size);
   const bump = makeCanvas(size, size);
   const rough = makeCanvas(size, size);
@@ -874,7 +874,7 @@ function createBrickPBR(repeat = [4, 2]) {
 }
 
 function createMarblePBR(repeat = [2, 1]) {
-  const size = 512;
+  const size = 256;
   const diff = makeCanvas(size, size);
   const rough = makeCanvas(size, size);
 
@@ -1291,12 +1291,13 @@ class CozyCafeApp {
   initRendererAndScene() {
     this.scene = new THREE.Scene();
     this.scene.background = new THREE.Color(0x281911);
-    this.scene.fog = new THREE.FogExp2(0x3a2618, 0.048);
+    this.scene.fog = new THREE.FogExp2(0x3a2618, 0.042);
+    this._tmpVec = new THREE.Vector3();
 
     const w = this.container.clientWidth || window.innerWidth;
     const h = this.container.clientHeight || window.innerHeight;
 
-    this.camera = new THREE.PerspectiveCamera(42, w / h, 0.1, 60);
+    this.camera = new THREE.PerspectiveCamera(46, w / h, 0.1, 45);
     this.camera.position.copy(CAMERA_PRESETS.counter.pos);
 
     this.renderer = new THREE.WebGLRenderer({
@@ -1304,524 +1305,479 @@ class CozyCafeApp {
       powerPreference: 'high-performance',
     });
     this.renderer.setSize(w, h);
-    this.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+    this.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.5));
     this.renderer.shadowMap.enabled = true;
-    this.renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+    this.renderer.shadowMap.type = THREE.PCFShadowMap;
     this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
-    this.renderer.toneMappingExposure = 1.08;
+    this.renderer.toneMappingExposure = 1.1;
     this.container.appendChild(this.renderer.domElement);
 
-    // Subtle procedural studio/room environment for metallic chrome reflections
+    // Lightweight one-time environment map for crisp metallic espresso reflections
     const pmrem = new THREE.PMREMGenerator(this.renderer);
     this.scene.environment = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
-    this.scene.environmentIntensity = 0.42;
+    this.scene.environmentIntensity = 0.38;
     pmrem.dispose();
 
-    // Smooth OrbitControls constrained inside the cafe
+    // Smooth OrbitControls (no azimuth lock so barista POV at -Z works freely; clamped in animate())
     this.controls = new OrbitControls(this.camera, this.renderer.domElement);
     this.controls.enableDamping = true;
-    this.controls.dampingFactor = 0.075;
+    this.controls.dampingFactor = 0.08;
     this.controls.target.copy(CAMERA_PRESETS.counter.target);
-    this.controls.minDistance = 1.35;
-    this.controls.maxDistance = 8.4;
-    this.controls.minPolarAngle = 0.42;
+    this.controls.minDistance = 1.1;
+    this.controls.maxDistance = 6.2;
+    this.controls.minPolarAngle = 0.45;
     this.controls.maxPolarAngle = Math.PI * 0.485;
-    this.controls.minAzimuthAngle = -1.25;
-    this.controls.maxAzimuthAngle = 1.28;
     this.controls.addEventListener('start', () => {
       this.camLerp = null;
     });
 
-    // Cinematic warm lighting rig
-    const hemi = new THREE.HemisphereLight(0xffe7c4, 0x4b301f, 0.78);
+    // Warm sunlit lighting rig (1 shadow-casting sun + hemi + 2 compact pendant lights)
+    const hemi = new THREE.HemisphereLight(0xffe7c4, 0x4b301f, 0.85);
     this.scene.add(hemi);
 
-    const sun = new THREE.DirectionalLight(0xffdfb0, 2.35);
-    sun.position.set(5.6, 5.4, 2.2);
+    const sun = new THREE.DirectionalLight(0xffdfb0, 2.2);
+    sun.position.set(2.8, 5.2, 5.8);
     sun.castShadow = true;
-    sun.shadow.mapSize.set(2048, 2048);
-    sun.shadow.camera.near = 0.5;
-    sun.shadow.camera.far = 22;
-    sun.shadow.camera.left = -7.5;
-    sun.shadow.camera.right = 7.5;
-    sun.shadow.camera.top = 6.5;
-    sun.shadow.camera.bottom = -6.5;
-    sun.shadow.bias = -0.0005;
+    sun.shadow.mapSize.set(1024, 1024);
+    sun.shadow.camera.near = 1;
+    sun.shadow.camera.far = 18;
+    sun.shadow.camera.left = -6.5;
+    sun.shadow.camera.right = 6.5;
+    sun.shadow.camera.top = 5.5;
+    sun.shadow.camera.bottom = -5.5;
+    sun.shadow.bias = -0.0006;
     sun.shadow.normalBias = 0.025;
     this.scene.add(sun);
 
-    const fill = new THREE.DirectionalLight(0x9fb8d4, 0.35);
-    fill.position.set(-4.5, 3.2, 4.5);
-    this.scene.add(fill);
+    const backFill = new THREE.DirectionalLight(0xb8c8dc, 0.32);
+    backFill.position.set(-2.5, 3.0, -4.5);
+    this.scene.add(backFill);
   }
 
   buildEnvironment() {
     this.textures = {
       walnut: createWoodPBR({ base: '#6e4527', grain: '#422612', highlight: '#93633c', repeat: [2, 1] }),
       darkWood: createWoodPBR({ base: '#4a2e1a', grain: '#2b190d', highlight: '#6c472c', repeat: [2, 1] }),
-      tile: createTilePBR([7, 6]),
-      brick: createBrickPBR([4.5, 2.2]),
-      marble: createMarblePBR([2.4, 1]),
+      tile: createTilePBR([6, 5]),
+      brick: createBrickPBR([4, 2]),
+      marble: createMarblePBR([2, 1]),
       steel: createBrushedMetalPBR(),
       steam: createSteamSpriteTexture(),
     };
 
-    // Tiled cafe floor
+    // Floor spanning barista zone (-Z) and cafe seating room (+Z)
     const floorMat = new THREE.MeshStandardMaterial({
       map: this.textures.tile.map,
       bumpMap: this.textures.tile.bumpMap,
-      bumpScale: 0.018,
+      bumpScale: 0.015,
       roughnessMap: this.textures.tile.roughnessMap,
-      roughness: 0.45,
-      metalness: 0.06,
+      roughness: 0.48,
+      metalness: 0.05,
     });
-    const floor = new THREE.Mesh(new THREE.PlaneGeometry(14, 12), floorMat);
+    const floor = new THREE.Mesh(new THREE.PlaneGeometry(11.4, 9.2), floorMat);
     floor.rotation.x = -Math.PI / 2;
+    floor.position.set(0, 0, 1.1);
     floor.receiveShadow = true;
     this.scene.add(floor);
 
-    // Back exposed brick wall
     const brickMat = new THREE.MeshStandardMaterial({
       map: this.textures.brick.map,
       bumpMap: this.textures.brick.bumpMap,
-      bumpScale: 0.04,
-      roughnessMap: this.textures.brick.roughnessMap,
+      bumpScale: 0.03,
       roughness: 0.9,
     });
-    const backWall = new THREE.Mesh(new THREE.PlaneGeometry(14, 5.2), brickMat);
-    backWall.position.set(0, 2.6, -2.55);
-    backWall.receiveShadow = true;
-    this.scene.add(backWall);
-
-    // Left warm cream plaster wall
     const plasterMat = new THREE.MeshStandardMaterial({
       color: 0xe6d4bc,
       roughness: 0.88,
-      metalness: 0.02,
     });
-    const leftWall = new THREE.Mesh(new THREE.PlaneGeometry(12, 5.2), plasterMat);
-    leftWall.rotation.y = Math.PI / 2;
-    leftWall.position.set(-5.8, 2.6, 2.2);
+    const wainscotMat = new THREE.MeshStandardMaterial({
+      map: this.textures.darkWood.map,
+      roughness: 0.68,
+    });
+
+    // Back wall behind barista (z = -3.4, facing +Z)
+    const backWall = new THREE.Mesh(new THREE.PlaneGeometry(11.4, 4.8), brickMat);
+    backWall.position.set(0, 2.4, -3.4);
+    backWall.receiveShadow = true;
+    this.scene.add(backWall);
+
+    const backTrim = new THREE.Mesh(new THREE.BoxGeometry(11.4, 1.08, 0.08), wainscotMat);
+    backTrim.position.set(0, 0.54, -3.36);
+    this.scene.add(backTrim);
+
+    // Side walls (x = +5.6 is barista's LEFT, x = -5.6 is barista's RIGHT)
+    const leftWall = new THREE.Mesh(new THREE.PlaneGeometry(9.2, 4.8), plasterMat);
+    leftWall.rotation.y = -Math.PI / 2;
+    leftWall.position.set(5.6, 2.4, 1.1);
     leftWall.receiveShadow = true;
     this.scene.add(leftWall);
 
-    // Right wall with big sunlit window cutout (built from surround panels)
-    const rightGroup = new THREE.Group();
-    rightGroup.position.set(5.4, 0, 1.5);
-    rightGroup.rotation.y = -Math.PI / 2;
+    const rightWall = new THREE.Mesh(new THREE.PlaneGeometry(9.2, 4.8), plasterMat);
+    rightWall.rotation.y = Math.PI / 2;
+    rightWall.position.set(-5.6, 2.4, 1.1);
+    rightWall.receiveShadow = true;
+    this.scene.add(rightWall);
 
-    const rwBot = new THREE.Mesh(new THREE.BoxGeometry(11, 0.95, 0.24), plasterMat);
-    rwBot.position.set(0, 0.475, 0);
-    rwBot.receiveShadow = true;
-    const rwTop = new THREE.Mesh(new THREE.BoxGeometry(11, 1.0, 0.24), plasterMat);
-    rwTop.position.set(0, 4.7, 0);
-    const rwLeft = new THREE.Mesh(new THREE.BoxGeometry(2.6, 3.3, 0.24), plasterMat);
-    rwLeft.position.set(-4.2, 2.6, 0);
-    const rwRight = new THREE.Mesh(new THREE.BoxGeometry(2.8, 3.3, 0.24), plasterMat);
-    rwRight.position.set(4.1, 2.6, 0);
-    rightGroup.add(rwBot, rwTop, rwLeft, rwRight);
+    // Front wall across the cafe (z = +5.6, facing -Z toward barista) with sunlit window!
+    const frontGroup = new THREE.Group();
+    frontGroup.position.set(0, 0, 5.6);
+    frontGroup.rotation.y = Math.PI; // local +Z faces -Z (toward barista)
 
-    // Window mullions + warm golden backdrop outside
-    const frameMat = new THREE.MeshStandardMaterial({
-      color: 0x3b2415,
-      roughness: 0.55,
-      metalness: 0.12,
-    });
-    const backdropMat = new THREE.MeshBasicMaterial({
-      map: createWindowBackdropTexture(),
-    });
-    const windowBackdrop = new THREE.Mesh(new THREE.PlaneGeometry(5.8, 3.4), backdropMat);
-    windowBackdrop.position.set(-0.08, 2.6, -0.35);
-    rightGroup.add(windowBackdrop);
+    const fwBot = new THREE.Mesh(new THREE.BoxGeometry(11.4, 0.95, 0.2), plasterMat);
+    fwBot.position.set(0, 0.475, 0);
+    const fwTop = new THREE.Mesh(new THREE.BoxGeometry(11.4, 0.95, 0.2), plasterMat);
+    fwTop.position.set(0, 4.35, 0);
+    const fwLeft = new THREE.Mesh(new THREE.BoxGeometry(3.5, 2.95, 0.2), plasterMat);
+    fwLeft.position.set(-3.95, 2.42, 0);
+    const fwRight = new THREE.Mesh(new THREE.BoxGeometry(2.6, 2.95, 0.2), plasterMat);
+    fwRight.position.set(4.4, 2.42, 0);
+    frontGroup.add(fwBot, fwTop, fwLeft, fwRight);
 
-    const glassMat = new THREE.MeshPhysicalMaterial({
-      color: 0xfff0d4,
-      transparent: true,
-      opacity: 0.12,
-      roughness: 0.08,
-      metalness: 0.0,
-      reflectivity: 0.9,
-    });
-    const glassPane = new THREE.Mesh(new THREE.PlaneGeometry(5.6, 3.25), glassMat);
-    glassPane.position.set(-0.08, 2.6, 0.02);
-    rightGroup.add(glassPane);
+    const frameMat = new THREE.MeshStandardMaterial({ color: 0x3b2415, roughness: 0.58 });
+    const backdrop = new THREE.Mesh(
+      new THREE.PlaneGeometry(5.5, 3.05),
+      new THREE.MeshBasicMaterial({ map: createWindowBackdropTexture() })
+    );
+    backdrop.position.set(0.45, 2.42, -0.28);
+    frontGroup.add(backdrop);
 
-    for (const mx of [-2.88, -1.0, 0.85, 2.72]) {
-      const mullion = new THREE.Mesh(new THREE.BoxGeometry(0.11, 3.3, 0.22), frameMat);
-      mullion.position.set(mx, 2.6, 0.06);
-      rightGroup.add(mullion);
+    // Lightweight tinted window glass (no transmission pass!)
+    const glassPane = new THREE.Mesh(
+      new THREE.PlaneGeometry(5.35, 2.92),
+      new THREE.MeshBasicMaterial({ color: 0xfff0d4, transparent: true, opacity: 0.08, depthWrite: false })
+    );
+    glassPane.position.set(0.45, 2.42, 0.02);
+    frontGroup.add(glassPane);
+
+    for (const mx of [-2.22, -0.45, 1.35, 3.12]) {
+      const mullion = new THREE.Mesh(new THREE.BoxGeometry(0.1, 2.96, 0.22), frameMat);
+      mullion.position.set(mx, 2.42, 0.04);
+      frontGroup.add(mullion);
     }
-    const trans = new THREE.Mesh(new THREE.BoxGeometry(5.7, 0.1, 0.22), frameMat);
-    trans.position.set(-0.08, 2.65, 0.06);
-    rightGroup.add(trans);
-    const sill = new THREE.Mesh(new THREE.BoxGeometry(6.0, 0.09, 0.42), frameMat);
-    sill.position.set(-0.08, 0.96, 0.1);
-    sill.receiveShadow = true;
-    rightGroup.add(sill);
+    const trans = new THREE.Mesh(new THREE.BoxGeometry(5.45, 0.09, 0.22), frameMat);
+    trans.position.set(0.45, 2.42, 0.04);
+    frontGroup.add(trans);
+    const sill = new THREE.Mesh(new THREE.BoxGeometry(5.7, 0.08, 0.36), frameMat);
+    sill.position.set(0.45, 0.96, 0.08);
+    frontGroup.add(sill);
 
-    this.scene.add(rightGroup);
+    this.scene.add(frontGroup);
 
-    // Subtle sunlit shafts pouring diagonally through the window
+    // Soft golden sunbeam shaft across the cafe room
     const beamMat = new THREE.MeshBasicMaterial({
       color: 0xffd79e,
       transparent: true,
-      opacity: 0.045,
+      opacity: 0.04,
       depthWrite: false,
       blending: THREE.AdditiveBlending,
       side: THREE.DoubleSide,
     });
-    for (let i = 0; i < 2; i++) {
-      const beam = new THREE.Mesh(new THREE.PlaneGeometry(3.4, 5.6), beamMat);
-      beam.position.set(2.55, 1.95, 0.4 + i * 1.45);
-      beam.rotation.y = -Math.PI / 2 + 0.18;
-      beam.rotation.z = 0.62;
-      this.scene.add(beam);
-    }
+    const beam = new THREE.Mesh(new THREE.PlaneGeometry(4.2, 5.2), beamMat);
+    beam.position.set(-0.35, 1.85, 3.35);
+    beam.rotation.x = 0.58;
+    this.scene.add(beam);
 
-    // Dark wood wainscoting along back wall + ceiling beams
-    const wainscotMat = new THREE.MeshStandardMaterial({
-      map: this.textures.darkWood.map,
-      bumpMap: this.textures.darkWood.bumpMap,
-      bumpScale: 0.02,
-      roughness: 0.68,
-    });
-    const wainscot = new THREE.Mesh(new THREE.BoxGeometry(14, 1.15, 0.08), wainscotMat);
-    wainscot.position.set(0, 0.575, -2.51);
-    wainscot.receiveShadow = true;
-    this.scene.add(wainscot);
-
-    const trim = new THREE.Mesh(new THREE.BoxGeometry(14, 0.08, 0.14), wainscotMat);
-    trim.position.set(0, 1.16, -2.48);
-    this.scene.add(trim);
-
-    // Ceiling & exposed wooden beams
+    // Ceiling & 3 exposed timber beams
     const ceiling = new THREE.Mesh(
-      new THREE.PlaneGeometry(14, 12),
+      new THREE.PlaneGeometry(11.4, 9.2),
       new THREE.MeshStandardMaterial({ color: 0x2c1b11, roughness: 0.92 })
     );
     ceiling.rotation.x = Math.PI / 2;
-    ceiling.position.set(0, 4.95, 2.2);
+    ceiling.position.set(0, 4.78, 1.1);
     this.scene.add(ceiling);
 
-    for (const bz of [-1.4, 0.8, 3.0]) {
-      const beam = new THREE.Mesh(new THREE.BoxGeometry(14, 0.24, 0.28), wainscotMat);
-      beam.position.set(0, 4.83, bz);
-      this.scene.add(beam);
+    for (const bz of [-1.2, 1.2, 3.6]) {
+      const bm = new THREE.Mesh(new THREE.BoxGeometry(11.4, 0.2, 0.24), wainscotMat);
+      bm.position.set(0, 4.68, bz);
+      this.scene.add(bm);
     }
 
-    // Hanging Cafe Menu Chalkboard
+    // Cafe Menu Chalkboard on the FRONT wall (visible directly from barista POV!)
     const boardGroup = new THREE.Group();
-    boardGroup.position.set(-0.25, 2.95, -2.43);
-    const boardFrame = new THREE.Mesh(
-      new THREE.BoxGeometry(2.55, 1.62, 0.08),
-      wainscotMat
-    );
-    boardFrame.castShadow = true;
+    boardGroup.position.set(3.9, 2.55, 5.46);
+    boardGroup.rotation.y = Math.PI;
+    const boardFrame = new THREE.Mesh(new THREE.BoxGeometry(2.35, 1.48, 0.07), wainscotMat);
     const boardFace = new THREE.Mesh(
-      new THREE.PlaneGeometry(2.38, 1.46),
-      new THREE.MeshStandardMaterial({
-        map: createMenuBoardTexture(),
-        roughness: 0.85,
-      })
+      new THREE.PlaneGeometry(2.18, 1.32),
+      new THREE.MeshStandardMaterial({ map: createMenuBoardTexture(), roughness: 0.85 })
     );
-    boardFace.position.z = 0.045;
+    boardFace.position.z = 0.04;
     boardGroup.add(boardFrame, boardFace);
     this.scene.add(boardGroup);
 
-    // Back shelves with jars, mugs, syrup bottles & potted trailing plant
-    for (const sy of [1.72, 2.38]) {
-      const shelf = new THREE.Mesh(new THREE.BoxGeometry(2.9, 0.07, 0.36), wainscotMat);
-      shelf.position.set(-3.15, sy, -2.35);
-      shelf.castShadow = true;
-      shelf.receiveShadow = true;
+    // Shelves on the LEFT wall (+X, facing -X inward, visible from barista POV)
+    for (const sy of [1.72, 2.34]) {
+      const shelf = new THREE.Mesh(new THREE.BoxGeometry(0.32, 0.06, 2.4), wainscotMat);
+      shelf.position.set(5.42, sy, 1.9);
       this.scene.add(shelf);
     }
     this.populateShelves();
 
-    // Warm pendant lamps over the espresso bar
-    this.buildPendantLamp(-2.1, -0.78);
-    this.buildPendantLamp(-0.35, -0.78);
-    this.buildPendantLamp(1.4, -0.78);
+    // Pendant lamps over counter (2 PointLights for crisp warm lighting & low GPU cost)
+    this.buildPendantLamp(-1.45, 0.0, true);
+    this.buildPendantLamp(0.0, 0.0, false);
+    this.buildPendantLamp(1.45, 0.0, true);
   }
 
   populateShelves() {
-    const jarGlassMat = new THREE.MeshPhysicalMaterial({
+    const jarGlassMat = new THREE.MeshStandardMaterial({
       color: 0xfff5e6,
       transparent: true,
-      opacity: 0.38,
-      roughness: 0.1,
-      metalness: 0.05,
+      opacity: 0.34,
+      roughness: 0.12,
     });
     const beanMat = new THREE.MeshStandardMaterial({ color: 0x3b2213, roughness: 0.85 });
-    const lidMat = new THREE.MeshStandardMaterial({ color: 0xc28f4e, roughness: 0.35, metalness: 0.78 });
+    const lidMat = new THREE.MeshStandardMaterial({ color: 0xc28f4e, roughness: 0.35, metalness: 0.72 });
 
-    // Coffee bean jars on upper shelf
-    for (let i = 0; i < 4; i++) {
-      const jx = -4.2 + i * 0.36;
-      const fillH = 0.14 + (i % 2) * 0.06;
-      const beans = new THREE.Mesh(new THREE.CylinderGeometry(0.088, 0.088, fillH, 16), beanMat);
-      beans.position.set(jx, 2.415 + fillH / 2, -2.32);
-      const glass = new THREE.Mesh(new THREE.CylinderGeometry(0.098, 0.098, 0.28, 18), jarGlassMat);
-      glass.position.set(jx, 2.555, -2.32);
-      const lid = new THREE.Mesh(new THREE.CylinderGeometry(0.102, 0.102, 0.04, 18), lidMat);
-      lid.position.set(jx, 2.71, -2.32);
+    // Coffee bean jars on upper shelf (along Z on left wall x=5.42)
+    for (let i = 0; i < 3; i++) {
+      const jz = 1.05 + i * 0.42;
+      const beans = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.08, 0.15, 10), beanMat);
+      beans.position.set(5.4, 2.45, jz);
+      const glass = new THREE.Mesh(new THREE.CylinderGeometry(0.09, 0.09, 0.25, 10), jarGlassMat);
+      glass.position.set(5.4, 2.5, jz);
+      const lid = new THREE.Mesh(new THREE.CylinderGeometry(0.095, 0.095, 0.035, 10), lidMat);
+      lid.position.set(5.4, 2.64, jz);
       this.scene.add(beans, glass, lid);
     }
 
-    // Stacked ceramic mugs
-    const mugColors = [0xf4e8d8, 0x9b6b43, 0x627c68, 0xf2d9c2];
-    for (let i = 0; i < 4; i++) {
-      const mMat = new THREE.MeshStandardMaterial({ color: mugColors[i], roughness: 0.28 });
-      const mug = new THREE.Mesh(new THREE.CylinderGeometry(0.065, 0.056, 0.11, 20), mMat);
-      mug.position.set(-2.35 + (i % 2) * 0.18, 2.47 + Math.floor(i / 2) * 0.11, -2.32);
-      mug.castShadow = true;
+    // Stacked mugs
+    const mugColors = [0xf4e8d8, 0x9b6b43, 0x627c68];
+    mugColors.forEach((col, i) => {
+      const mug = new THREE.Mesh(
+        new THREE.CylinderGeometry(0.06, 0.052, 0.1, 10),
+        new THREE.MeshStandardMaterial({ color: col, roughness: 0.3 })
+      );
+      mug.position.set(5.4, 2.42 + (i === 2 ? 0.1 : 0), 2.45 + (i % 2) * 0.18);
       this.scene.add(mug);
-    }
+    });
 
-    // Syrup bottles on lower shelf
+    // Syrup bottles on lower shelf (no transmission!)
     const syrupPalette = [0xa65322, 0xd4a45a, 0x6f3c21, 0x768952];
     syrupPalette.forEach((col, i) => {
-      const bMat = new THREE.MeshPhysicalMaterial({
-        color: col,
-        roughness: 0.15,
-        metalness: 0.04,
-        transmission: 0.35,
-        transparent: true,
-        opacity: 0.9,
-      });
-      const body = new THREE.Mesh(new THREE.CylinderGeometry(0.055, 0.058, 0.28, 16), bMat);
-      body.position.set(-4.15 + i * 0.2, 1.895, -2.34);
-      const neck = new THREE.Mesh(new THREE.CylinderGeometry(0.022, 0.05, 0.1, 14), bMat);
-      neck.position.set(-4.15 + i * 0.2, 2.08, -2.34);
-      const cap = new THREE.Mesh(new THREE.CylinderGeometry(0.02, 0.022, 0.06, 12), lidMat);
-      cap.position.set(-4.15 + i * 0.2, 2.15, -2.34);
-      this.scene.add(body, neck, cap);
+      const bMat = new THREE.MeshStandardMaterial({ color: col, roughness: 0.22, metalness: 0.08 });
+      const body = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.052, 0.26, 8), bMat);
+      body.position.set(5.4, 1.88, 1.0 + i * 0.24);
+      const cap = new THREE.Mesh(new THREE.CylinderGeometry(0.02, 0.024, 0.08, 6), lidMat);
+      cap.position.set(5.4, 2.04, 1.0 + i * 0.24);
+      this.scene.add(body, cap);
     });
 
     // Small shelf plant
     const pot = new THREE.Mesh(
-      new THREE.CylinderGeometry(0.11, 0.08, 0.17, 18),
+      new THREE.CylinderGeometry(0.1, 0.075, 0.16, 10),
       new THREE.MeshStandardMaterial({ color: 0xb76a43, roughness: 0.72 })
     );
-    pot.position.set(-2.9, 1.84, -2.32);
+    pot.position.set(5.4, 1.83, 2.38);
     this.scene.add(pot);
 
-    const leafMat = new THREE.MeshStandardMaterial({ color: 0x4b7444, roughness: 0.62 });
-    for (let i = 0; i < 8; i++) {
-      const ang = (i / 8) * Math.PI * 2;
-      const leaf = new THREE.Mesh(new THREE.SphereGeometry(0.075, 10, 8), leafMat);
-      leaf.scale.set(1.25, 0.45, 0.85);
-      leaf.position.set(-2.9 + Math.cos(ang) * 0.1, 1.98 + (i % 3) * 0.04, -2.32 + Math.sin(ang) * 0.1);
-      leaf.rotation.set(Math.sin(ang) * 0.4, ang, Math.cos(ang) * 0.35);
+    const leafMat = new THREE.MeshStandardMaterial({ color: 0x4b7444, roughness: 0.65 });
+    for (let i = 0; i < 5; i++) {
+      const ang = (i / 5) * Math.PI * 2;
+      const leaf = new THREE.Mesh(new THREE.SphereGeometry(0.075, 7, 5), leafMat);
+      leaf.scale.set(1.2, 0.45, 0.85);
+      leaf.position.set(5.4 + Math.cos(ang) * 0.08, 1.96 + (i % 2) * 0.04, 2.38 + Math.sin(ang) * 0.08);
       this.scene.add(leaf);
     }
   }
 
-  buildPendantLamp(x, z) {
+  buildPendantLamp(x, z, withLight = true) {
     const cordMat = new THREE.MeshStandardMaterial({ color: 0x1b130e, roughness: 0.6 });
-    const brassMat = new THREE.MeshStandardMaterial({ color: 0xc99652, roughness: 0.28, metalness: 0.86 });
+    const brassMat = new THREE.MeshStandardMaterial({ color: 0xc99652, roughness: 0.3, metalness: 0.82 });
     const shadeMat = new THREE.MeshStandardMaterial({
       color: 0x2f2119,
-      roughness: 0.38,
-      metalness: 0.45,
+      roughness: 0.4,
+      metalness: 0.4,
       side: THREE.DoubleSide,
     });
     const bulbMat = new THREE.MeshBasicMaterial({ color: 0xffe5b4 });
 
-    const cord = new THREE.Mesh(new THREE.CylinderGeometry(0.012, 0.012, 1.85, 8), cordMat);
-    cord.position.set(x, 4.02, z);
-    const cap = new THREE.Mesh(new THREE.CylinderGeometry(0.045, 0.068, 0.1, 16), brassMat);
-    cap.position.set(x, 3.12, z);
+    const cord = new THREE.Mesh(new THREE.CylinderGeometry(0.011, 0.011, 1.75, 6), cordMat);
+    cord.position.set(x, 3.85, z);
+    const cap = new THREE.Mesh(new THREE.CylinderGeometry(0.045, 0.065, 0.09, 10), brassMat);
+    cap.position.set(x, 2.98, z);
 
     const shadePts = [
-      new THREE.Vector2(0.045, 0.18),
-      new THREE.Vector2(0.11, 0.15),
-      new THREE.Vector2(0.24, 0.02),
-      new THREE.Vector2(0.28, -0.05),
+      new THREE.Vector2(0.045, 0.16),
+      new THREE.Vector2(0.14, 0.1),
+      new THREE.Vector2(0.26, -0.04),
     ];
-    const shade = new THREE.Mesh(new THREE.LatheGeometry(shadePts, 28), shadeMat);
-    shade.position.set(x, 2.94, z);
-    shade.castShadow = true;
+    const shade = new THREE.Mesh(new THREE.LatheGeometry(shadePts, 14), shadeMat);
+    shade.position.set(x, 2.82, z);
 
-    const bulb = new THREE.Mesh(new THREE.SphereGeometry(0.068, 16, 12), bulbMat);
-    bulb.position.set(x, 2.93, z);
+    const bulb = new THREE.Mesh(new THREE.SphereGeometry(0.06, 8, 6), bulbMat);
+    bulb.position.set(x, 2.8, z);
 
-    const light = new THREE.PointLight(0xffcb80, 2.1, 6.2, 1.5);
-    light.position.set(x, 2.75, z);
-    this.pendantLights.push(light);
+    if (withLight) {
+      const light = new THREE.PointLight(0xffcb80, 2.0, 6.4, 1.5);
+      light.position.set(x, 2.6, z);
+      this.pendantLights.push(light);
+      this.scene.add(light);
+    }
 
-    this.scene.add(cord, cap, shade, bulb, light);
+    this.scene.add(cord, cap, shade, bulb);
   }
 
   buildCounterAndAppliances() {
     const woodMat = new THREE.MeshStandardMaterial({
       map: this.textures.walnut.map,
       bumpMap: this.textures.walnut.bumpMap,
-      bumpScale: 0.025,
-      roughnessMap: this.textures.walnut.roughnessMap,
-      roughness: 0.62,
+      bumpScale: 0.02,
+      roughness: 0.64,
     });
     const darkWoodMat = new THREE.MeshStandardMaterial({
       map: this.textures.darkWood.map,
-      bumpMap: this.textures.darkWood.bumpMap,
-      bumpScale: 0.02,
-      roughness: 0.66,
+      roughness: 0.68,
     });
     const marbleMat = new THREE.MeshStandardMaterial({
       map: this.textures.marble.map,
-      roughnessMap: this.textures.marble.roughnessMap,
-      roughness: 0.25,
+      roughness: 0.28,
       metalness: 0.05,
     });
     const steelMat = new THREE.MeshStandardMaterial({
       map: this.textures.steel.map,
-      bumpMap: this.textures.steel.bumpMap,
-      bumpScale: 0.006,
-      metalness: 0.92,
-      roughness: 0.22,
+      metalness: 0.88,
+      roughness: 0.24,
     });
     const brassMat = new THREE.MeshStandardMaterial({
       color: 0xcf9b53,
-      metalness: 0.88,
+      metalness: 0.84,
       roughness: 0.28,
     });
 
-    // Main Espresso Counter Body
+    // Espresso Bar Counter centered at (0, y, 0): barista side = -Z, customer side = +Z
     const counterGroup = new THREE.Group();
-    const base = new THREE.Mesh(new THREE.BoxGeometry(5.2, 1.0, 1.05), woodMat);
-    base.position.set(-0.55, 0.5, -0.78);
+    const base = new THREE.Mesh(new THREE.BoxGeometry(5.2, 1.0, 1.02), woodMat);
+    base.position.set(0, 0.5, 0);
     base.castShadow = true;
     base.receiveShadow = true;
     counterGroup.add(base);
 
-    // Decorative front vertical slats (PS3 architectural polish)
-    for (let i = 0; i < 24; i++) {
-      const slat = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.84, 0.04), darkWoodMat);
-      slat.position.set(-2.98 + i * 0.21, 0.5, -0.24);
-      slat.receiveShadow = true;
-      counterGroup.add(slat);
+    // Lightweight wood trim pilasters on customer-facing outer edge (+Z)
+    for (let i = 0; i < 6; i++) {
+      const pilaster = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.9, 0.04), darkWoodMat);
+      pilaster.position.set(-2.35 + i * 0.94, 0.5, 0.52);
+      counterGroup.add(pilaster);
     }
 
     // Beveled warm marble countertop
-    const top = new THREE.Mesh(new THREE.BoxGeometry(5.45, 0.09, 1.24), marbleMat);
-    top.position.set(-0.55, 1.045, -0.76);
+    const top = new THREE.Mesh(new THREE.BoxGeometry(5.45, 0.09, 1.2), marbleMat);
+    top.position.set(0, 1.045, 0);
     top.castShadow = true;
     top.receiveShadow = true;
     counterGroup.add(top);
 
-    // Brass footrail along front
-    const rail = new THREE.Mesh(new THREE.CylinderGeometry(0.022, 0.022, 4.9, 16), brassMat);
+    // Brass footrail on customer side (+Z)
+    const rail = new THREE.Mesh(new THREE.CylinderGeometry(0.02, 0.02, 4.9, 8), brassMat);
     rail.rotation.z = Math.PI / 2;
-    rail.position.set(-0.55, 0.2, -0.1);
+    rail.position.set(0, 0.2, 0.64);
     counterGroup.add(rail);
 
     this.scene.add(counterGroup);
-
-    // Counter surface height reference
     this.counterTopY = 1.09;
 
-    // 1. INTERACTIVE COFFEE GRINDER
+    // Barista POV left-to-right (+X is LEFT on screen, -X is RIGHT on screen).
+    // All appliances rotated Math.PI so their front faces -Z (toward the barista!).
+
+    // 1. INTERACTIVE COFFEE GRINDER (far left of barista)
+    this.grinderBasePos = new THREE.Vector3(1.56, this.counterTopY, -0.04);
     this.grinderGroup = this.buildGrinder(steelMat, darkWoodMat);
-    this.grinderGroup.position.set(-2.25, this.counterTopY, -0.82);
+    this.grinderGroup.position.copy(this.grinderBasePos);
+    this.grinderGroup.rotation.y = Math.PI;
     this.scene.add(this.grinderGroup);
     this.registerInteractable(this.grinderGroup, 'grind', 'Mesin Grinder — Kisar biji kopi');
 
-    // 2. INTERACTIVE ESPRESSO MACHINE
+    // 2. INTERACTIVE ESPRESSO MACHINE (mid-left, gauge & portafilters facing barista!)
     this.espressoGroup = this.buildEspressoMachine(steelMat, brassMat, darkWoodMat);
-    this.espressoGroup.position.set(-1.25, this.counterTopY, -0.84);
+    this.espressoGroup.position.set(0.68, this.counterTopY, -0.06);
+    this.espressoGroup.rotation.y = Math.PI;
     this.scene.add(this.espressoGroup);
     this.registerInteractable(this.espressoGroup, 'brew', 'Mesin Espresso — Ekstrak kopi panas');
 
-    // 3. INTERACTIVE MILK PITCHER
+    // 3. INTERACTIVE MILK PITCHER (center)
+    this.pitcherBasePos = new THREE.Vector3(-0.2, this.counterTopY, -0.04);
     this.pitcherGroup = this.buildMilkPitcher(steelMat);
-    this.pitcherGroup.position.set(-0.32, this.counterTopY, -0.74);
+    this.pitcherGroup.position.copy(this.pitcherBasePos);
+    this.pitcherGroup.rotation.y = Math.PI;
     this.scene.add(this.pitcherGroup);
     this.registerInteractable(this.pitcherGroup, 'steam', 'Pitcher Susu — Stim buih susu');
 
-    // 4. INTERACTIVE SERVING CUP & SAUCER
+    // 4. INTERACTIVE SERVING CUP & SAUCER (right-center, near handoff)
+    this.cupBasePos = new THREE.Vector3(-0.74, this.counterTopY, 0.08);
     this.cupGroup = this.buildServingCup();
-    this.cupGroup.position.set(0.32, this.counterTopY, -0.62);
+    this.cupGroup.position.copy(this.cupBasePos);
+    this.cupGroup.rotation.y = Math.PI;
     this.scene.add(this.cupGroup);
     this.registerInteractable(this.cupGroup, 'serve', 'Cawan Kopi — Hantar kepada pelanggan');
 
-    // Brass service bell near register edge
-    const bellBase = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.085, 0.025, 24), darkWoodMat);
-    bellBase.position.set(0.95, this.counterTopY + 0.012, -0.52);
+    // Brass service bell
+    const bellBase = new THREE.Mesh(new THREE.CylinderGeometry(0.078, 0.082, 0.024, 12), darkWoodMat);
+    bellBase.position.set(-1.18, this.counterTopY + 0.012, 0.16);
     const bellDome = new THREE.Mesh(
-      new THREE.SphereGeometry(0.068, 24, 14, 0, Math.PI * 2, 0, Math.PI * 0.55),
+      new THREE.SphereGeometry(0.065, 12, 8, 0, Math.PI * 2, 0, Math.PI * 0.55),
       brassMat
     );
-    bellDome.position.set(0.95, this.counterTopY + 0.022, -0.52);
-    const bellPin = new THREE.Mesh(new THREE.CylinderGeometry(0.012, 0.012, 0.03, 12), brassMat);
-    bellPin.position.set(0.95, this.counterTopY + 0.095, -0.52);
+    bellDome.position.set(-1.18, this.counterTopY + 0.022, 0.16);
+    const bellPin = new THREE.Mesh(new THREE.CylinderGeometry(0.01, 0.01, 0.028, 6), brassMat);
+    bellPin.position.set(-1.18, this.counterTopY + 0.09, 0.16);
     this.scene.add(bellBase, bellDome, bellPin);
 
-    // 5. INTERACTIVE VINTAGE 3D RADIO (on counter right side)
+    // 5. INTERACTIVE VINTAGE 3D RADIO (barista's right side, angled inward toward barista!)
     this.radioGroup = this.buildVintageRadio(woodMat, brassMat);
-    this.radioGroup.position.set(1.58, this.counterTopY, -0.82);
-    this.radioGroup.rotation.y = -0.34;
+    this.radioGroup.position.set(-1.62, this.counterTopY, -0.06);
+    this.radioGroup.rotation.y = Math.PI - 0.36;
     this.scene.add(this.radioGroup);
     this.registerInteractable(this.radioGroup, 'radio', 'Radio Kafe 3D — Main / Henti siaran langsung');
 
-    // Pastry glass cloche on left front corner
-    const tray = new THREE.Mesh(new THREE.CylinderGeometry(0.24, 0.24, 0.025, 28), woodMat);
-    tray.position.set(-2.82, this.counterTopY + 0.012, -0.58);
+    // Pastry cloche (far left corner of bar, lightweight glass)
+    const tray = new THREE.Mesh(new THREE.CylinderGeometry(0.22, 0.22, 0.024, 14), woodMat);
+    tray.position.set(2.32, this.counterTopY + 0.012, 0.12);
     const croissantMat = new THREE.MeshStandardMaterial({ color: 0xc9833a, roughness: 0.72 });
     for (const [cx, cz, ry] of [
-      [-0.07, 0.04, 0.3],
-      [0.08, -0.04, -0.6],
+      [-0.06, 0.04, 0.3],
+      [0.07, -0.04, -0.6],
     ]) {
-      const cr = new THREE.Mesh(new THREE.TorusGeometry(0.055, 0.026, 12, 18, Math.PI * 1.15), croissantMat);
-      cr.position.set(-2.82 + cx, this.counterTopY + 0.05, -0.58 + cz);
+      const cr = new THREE.Mesh(new THREE.TorusGeometry(0.052, 0.024, 6, 10, Math.PI * 1.15), croissantMat);
+      cr.position.set(2.32 + cx, this.counterTopY + 0.048, 0.12 + cz);
       cr.rotation.set(Math.PI / 2, 0, ry);
-      cr.castShadow = true;
       this.scene.add(cr);
     }
-    const domeMat = new THREE.MeshPhysicalMaterial({
+    const domeMat = new THREE.MeshStandardMaterial({
       color: 0xffffff,
       transparent: true,
-      opacity: 0.22,
-      roughness: 0.06,
-      metalness: 0.02,
-      reflectivity: 0.9,
+      opacity: 0.2,
+      roughness: 0.1,
     });
     const dome = new THREE.Mesh(
-      new THREE.SphereGeometry(0.22, 28, 18, 0, Math.PI * 2, 0, Math.PI * 0.5),
+      new THREE.SphereGeometry(0.2, 14, 9, 0, Math.PI * 2, 0, Math.PI * 0.5),
       domeMat
     );
-    dome.position.set(-2.82, this.counterTopY + 0.025, -0.58);
-    const knob = new THREE.Mesh(new THREE.SphereGeometry(0.026, 16, 12), domeMat);
-    knob.position.set(-2.82, this.counterTopY + 0.26, -0.58);
-    this.scene.add(tray, dome, knob);
+    dome.position.set(2.32, this.counterTopY + 0.024, 0.12);
+    this.scene.add(tray, dome);
   }
 
   buildGrinder(steelMat, darkWoodMat) {
     const g = new THREE.Group();
-    const body = new THREE.Mesh(new THREE.CylinderGeometry(0.145, 0.175, 0.38, 28), steelMat);
+    const body = new THREE.Mesh(new THREE.CylinderGeometry(0.14, 0.17, 0.38, 12), steelMat);
     body.position.y = 0.19;
     body.castShadow = true;
     const base = new THREE.Mesh(new THREE.BoxGeometry(0.32, 0.06, 0.38), darkWoodMat);
     base.position.set(0, 0.03, 0.04);
-    base.castShadow = true;
 
     const chute = new THREE.Mesh(new THREE.BoxGeometry(0.085, 0.085, 0.14), steelMat);
     chute.position.set(0, 0.26, 0.16);
     chute.rotation.x = 0.3;
 
-    // Clear bean hopper with roasted coffee beans
     const beansMat = new THREE.MeshStandardMaterial({ color: 0x3b2011, roughness: 0.88 });
-    const hopperBeans = new THREE.Mesh(new THREE.CylinderGeometry(0.125, 0.072, 0.17, 24), beansMat);
+    const hopperBeans = new THREE.Mesh(new THREE.CylinderGeometry(0.122, 0.072, 0.17, 12), beansMat);
     hopperBeans.position.y = 0.48;
 
-    const glassMat = new THREE.MeshPhysicalMaterial({
-      color: 0xf9e5c6,
-      transparent: true,
-      opacity: 0.34,
-      roughness: 0.09,
-    });
-    const hopper = new THREE.Mesh(new THREE.CylinderGeometry(0.14, 0.075, 0.24, 24), glassMat);
+    const hopper = new THREE.Mesh(
+      new THREE.CylinderGeometry(0.138, 0.075, 0.24, 12),
+      new THREE.MeshStandardMaterial({ color: 0xf9e5c6, transparent: true, opacity: 0.32, roughness: 0.12 })
+    );
     hopper.position.y = 0.51;
-    const lid = new THREE.Mesh(new THREE.CylinderGeometry(0.145, 0.145, 0.03, 24), darkWoodMat);
+    const lid = new THREE.Mesh(new THREE.CylinderGeometry(0.142, 0.142, 0.03, 12), darkWoodMat);
     lid.position.y = 0.64;
 
     g.add(body, base, chute, hopperBeans, hopper, lid);
@@ -1830,14 +1786,8 @@ class CozyCafeApp {
 
   buildEspressoMachine(steelMat, brassMat, darkWoodMat) {
     const g = new THREE.Group();
+    const bodyMat = new THREE.MeshStandardMaterial({ color: 0x5c2319, metalness: 0.45, roughness: 0.28 });
 
-    const bodyMat = new THREE.MeshStandardMaterial({
-      color: 0x5c2319, // Classic deep Italian espresso red-brown accent
-      metalness: 0.48,
-      roughness: 0.26,
-    });
-
-    // Main polished chassis
     const mainBody = new THREE.Mesh(new THREE.BoxGeometry(0.82, 0.52, 0.52), steelMat);
     mainBody.position.set(0, 0.32, -0.06);
     mainBody.castShadow = true;
@@ -1845,76 +1795,65 @@ class CozyCafeApp {
 
     const sideLeft = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.54, 0.54), bodyMat);
     sideLeft.position.set(-0.42, 0.32, -0.06);
-    sideLeft.castShadow = true;
     const sideRight = sideLeft.clone();
     sideRight.position.x = 0.42;
 
-    // Drip tray
     const tray = new THREE.Mesh(new THREE.BoxGeometry(0.86, 0.08, 0.66), steelMat);
     tray.position.set(0, 0.04, 0.03);
-    tray.castShadow = true;
     tray.receiveShadow = true;
 
-    const grilleMat = new THREE.MeshStandardMaterial({ color: 0x262626, metalness: 0.85, roughness: 0.35 });
-    const grille = new THREE.Mesh(new THREE.BoxGeometry(0.72, 0.015, 0.2), grilleMat);
+    const grille = new THREE.Mesh(
+      new THREE.BoxGeometry(0.72, 0.015, 0.2),
+      new THREE.MeshStandardMaterial({ color: 0x262626, metalness: 0.8, roughness: 0.38 })
+    );
     grille.position.set(0, 0.086, 0.22);
 
-    // Top cup warmer rail
-    const railBack = new THREE.Mesh(new THREE.CylinderGeometry(0.012, 0.012, 0.78, 12), brassMat);
+    const railBack = new THREE.Mesh(new THREE.CylinderGeometry(0.012, 0.012, 0.78, 8), brassMat);
     railBack.rotation.z = Math.PI / 2;
     railBack.position.set(0, 0.63, -0.28);
 
-    // Pressure gauge dial
     const gauge = new THREE.Mesh(
-      new THREE.CircleGeometry(0.062, 24),
+      new THREE.CircleGeometry(0.062, 14),
       new THREE.MeshBasicMaterial({ map: createGaugeTexture() })
     );
     gauge.position.set(0, 0.43, 0.205);
 
-    const gaugeRim = new THREE.Mesh(new THREE.TorusGeometry(0.062, 0.008, 10, 24), brassMat);
+    const gaugeRim = new THREE.Mesh(new THREE.TorusGeometry(0.062, 0.008, 6, 14), brassMat);
     gaugeRim.position.set(0, 0.43, 0.206);
 
-    // Brew group heads + portafilter handles
     for (const gx of [-0.21, 0.21]) {
-      const head = new THREE.Mesh(new THREE.CylinderGeometry(0.072, 0.064, 0.09, 24), steelMat);
+      const head = new THREE.Mesh(new THREE.CylinderGeometry(0.072, 0.064, 0.09, 12), steelMat);
       head.position.set(gx, 0.3, 0.21);
-      const handle = new THREE.Mesh(new THREE.CylinderGeometry(0.018, 0.022, 0.2, 16), darkWoodMat);
+      const handle = new THREE.Mesh(new THREE.CylinderGeometry(0.018, 0.022, 0.2, 8), darkWoodMat);
       handle.rotation.x = Math.PI / 2;
       handle.position.set(gx, 0.27, 0.32);
-      g.add(head, handle);
-
       const led = new THREE.Mesh(
-        new THREE.SphereGeometry(0.014, 12, 12),
+        new THREE.SphereGeometry(0.014, 6, 6),
         new THREE.MeshBasicMaterial({ color: gx < 0 ? 0xffae42 : 0x76e088 })
       );
       led.position.set(gx, 0.48, 0.206);
-      g.add(led);
+      g.add(head, handle, led);
     }
 
-    // Steam wand
-    const wandPts = [
+    const wandCurve = new THREE.CatmullRomCurve3([
       new THREE.Vector3(0.32, 0.34, 0.19),
       new THREE.Vector3(0.37, 0.24, 0.26),
       new THREE.Vector3(0.39, 0.13, 0.3),
-    ];
-    const wandCurve = new THREE.CatmullRomCurve3(wandPts);
-    const wand = new THREE.Mesh(new THREE.TubeGeometry(wandCurve, 14, 0.01, 10, false), steelMat);
+    ]);
+    const wand = new THREE.Mesh(new THREE.TubeGeometry(wandCurve, 8, 0.01, 6, false), steelMat);
     g.add(wand);
 
-    // Animated brewing stream
     this.brewStreamMesh = new THREE.Mesh(
-      new THREE.CylinderGeometry(0.009, 0.007, 0.18, 12),
+      new THREE.CylinderGeometry(0.009, 0.007, 0.18, 6),
       new THREE.MeshBasicMaterial({ color: 0x3b1b0a })
     );
     this.brewStreamMesh.position.set(-0.21, 0.18, 0.21);
     this.brewStreamMesh.visible = false;
 
-    // Spare porcelain cups warming on top
-    const cupMat = new THREE.MeshStandardMaterial({ color: 0xf6eee2, roughness: 0.22 });
-    for (const cx of [-0.22, -0.06, 0.12, 0.26]) {
-      const mini = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.038, 0.08, 18), cupMat);
+    const cupMat = new THREE.MeshStandardMaterial({ color: 0xf6eee2, roughness: 0.25 });
+    for (const cx of [-0.22, -0.06, 0.14]) {
+      const mini = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.038, 0.08, 10), cupMat);
       mini.position.set(cx, 0.62, -0.06);
-      mini.castShadow = true;
       g.add(mini);
     }
 
@@ -1927,23 +1866,23 @@ class CozyCafeApp {
     const pts = [
       new THREE.Vector2(0.0, 0.0),
       new THREE.Vector2(0.082, 0.0),
-      new THREE.Vector2(0.09, 0.05),
+      new THREE.Vector2(0.088, 0.06),
       new THREE.Vector2(0.072, 0.18),
       new THREE.Vector2(0.08, 0.21),
     ];
-    const body = new THREE.Mesh(new THREE.LatheGeometry(pts, 28), steelMat);
+    const body = new THREE.Mesh(new THREE.LatheGeometry(pts, 14), steelMat);
     body.castShadow = true;
 
     const handleCurve = new THREE.CatmullRomCurve3([
       new THREE.Vector3(0.07, 0.18, 0),
-      new THREE.Vector3(0.145, 0.15, 0),
-      new THREE.Vector3(0.145, 0.06, 0),
+      new THREE.Vector3(0.142, 0.14, 0),
+      new THREE.Vector3(0.142, 0.06, 0),
       new THREE.Vector3(0.08, 0.035, 0),
     ]);
-    const handle = new THREE.Mesh(new THREE.TubeGeometry(handleCurve, 16, 0.011, 8, false), steelMat);
+    const handle = new THREE.Mesh(new THREE.TubeGeometry(handleCurve, 8, 0.011, 6, false), steelMat);
 
     const milkSurface = new THREE.Mesh(
-      new THREE.CircleGeometry(0.07, 24),
+      new THREE.CircleGeometry(0.07, 12),
       new THREE.MeshStandardMaterial({ color: 0xfdf8ef, roughness: 0.2 })
     );
     milkSurface.rotation.x = -Math.PI / 2;
@@ -1955,54 +1894,40 @@ class CozyCafeApp {
 
   buildServingCup() {
     const g = new THREE.Group();
-    const porcelainMat = new THREE.MeshStandardMaterial({
-      color: 0xfaf2e6,
-      roughness: 0.18,
-      metalness: 0.04,
-    });
+    const porcelainMat = new THREE.MeshStandardMaterial({ color: 0xfaf2e6, roughness: 0.2, metalness: 0.04 });
 
-    // Saucer
     const saucerPts = [
       new THREE.Vector2(0.0, 0.0),
       new THREE.Vector2(0.085, 0.0),
-      new THREE.Vector2(0.145, 0.024),
-      new THREE.Vector2(0.152, 0.032),
-      new THREE.Vector2(0.14, 0.034),
+      new THREE.Vector2(0.15, 0.028),
       new THREE.Vector2(0.08, 0.012),
       new THREE.Vector2(0.0, 0.012),
     ];
-    const saucer = new THREE.Mesh(new THREE.LatheGeometry(saucerPts, 32), porcelainMat);
-    saucer.castShadow = true;
+    const saucer = new THREE.Mesh(new THREE.LatheGeometry(saucerPts, 16), porcelainMat);
     saucer.receiveShadow = true;
 
-    // Smooth ultra-poly ceramic cup
     const cupPts = [
       new THREE.Vector2(0.0, 0.012),
       new THREE.Vector2(0.058, 0.012),
-      new THREE.Vector2(0.088, 0.07),
+      new THREE.Vector2(0.09, 0.08),
       new THREE.Vector2(0.095, 0.145),
-      new THREE.Vector2(0.087, 0.145),
-      new THREE.Vector2(0.079, 0.072),
+      new THREE.Vector2(0.086, 0.145),
       new THREE.Vector2(0.052, 0.024),
       new THREE.Vector2(0.0, 0.024),
     ];
-    const cup = new THREE.Mesh(new THREE.LatheGeometry(cupPts, 32), porcelainMat);
+    const cup = new THREE.Mesh(new THREE.LatheGeometry(cupPts, 16), porcelainMat);
     cup.castShadow = true;
 
     const handleCurve = new THREE.CatmullRomCurve3([
       new THREE.Vector3(0.088, 0.125, 0),
-      new THREE.Vector3(0.138, 0.115, 0),
-      new THREE.Vector3(0.135, 0.068, 0),
+      new THREE.Vector3(0.136, 0.11, 0),
+      new THREE.Vector3(0.132, 0.068, 0),
       new THREE.Vector3(0.078, 0.052, 0),
     ]);
-    const handle = new THREE.Mesh(new THREE.TubeGeometry(handleCurve, 18, 0.011, 10, false), porcelainMat);
+    const handle = new THREE.Mesh(new THREE.TubeGeometry(handleCurve, 8, 0.011, 6, false), porcelainMat);
 
-    // Coffee liquid surface (hidden until brewed)
-    this.cupLiquidMat = new THREE.MeshStandardMaterial({
-      color: 0x3b1f10,
-      roughness: 0.25,
-    });
-    this.cupLiquidMesh = new THREE.Mesh(new THREE.CircleGeometry(0.083, 28), this.cupLiquidMat);
+    this.cupLiquidMat = new THREE.MeshStandardMaterial({ color: 0x3b1f10, roughness: 0.25 });
+    this.cupLiquidMesh = new THREE.Mesh(new THREE.CircleGeometry(0.083, 14), this.cupLiquidMat);
     this.cupLiquidMesh.rotation.x = -Math.PI / 2;
     this.cupLiquidMesh.position.y = 0.04;
     this.cupLiquidMesh.visible = false;
@@ -2017,18 +1942,7 @@ class CozyCafeApp {
     const cabinet = new THREE.Mesh(new THREE.BoxGeometry(0.56, 0.29, 0.24), woodMat);
     cabinet.position.y = 0.155;
     cabinet.castShadow = true;
-    cabinet.receiveShadow = true;
 
-    // Brass feet
-    for (const fx of [-0.21, 0.21]) {
-      for (const fz of [-0.08, 0.08]) {
-        const foot = new THREE.Mesh(new THREE.CylinderGeometry(0.018, 0.022, 0.02, 12), brassMat);
-        foot.position.set(fx, 0.01, fz);
-        g.add(foot);
-      }
-    }
-
-    // Speaker cloth grille left side
     const grilleBg = new THREE.Mesh(
       new THREE.PlaneGeometry(0.24, 0.2),
       new THREE.MeshStandardMaterial({ color: 0x2a1c12, roughness: 0.92 })
@@ -2036,35 +1950,31 @@ class CozyCafeApp {
     grilleBg.position.set(-0.125, 0.16, 0.122);
     g.add(grilleBg);
 
-    for (let i = 0; i < 6; i++) {
-      const bar = new THREE.Mesh(new THREE.BoxGeometry(0.23, 0.009, 0.008), brassMat);
-      bar.position.set(-0.125, 0.09 + i * 0.028, 0.124);
+    for (let i = 0; i < 4; i++) {
+      const bar = new THREE.Mesh(new THREE.BoxGeometry(0.23, 0.01, 0.008), brassMat);
+      bar.position.set(-0.125, 0.1 + i * 0.038, 0.124);
       g.add(bar);
     }
 
-    // Glowing warm amber tuning dial
     this.radioDialMat = new THREE.MeshBasicMaterial({
       map: createRadioDialTexture('ERA FM', '103.3'),
     });
-    const dial = new THREE.Mesh(new THREE.PlaneGeometry(0.23, 0.075), this.radioDialMat);
+    const dial = new THREE.Mesh(new THREE.PlaneGeometry(0.23, 0.078), this.radioDialMat);
     dial.position.set(0.13, 0.205, 0.123);
 
-    // Tuning knobs
     for (const kx of [0.07, 0.19]) {
-      const knob = new THREE.Mesh(new THREE.CylinderGeometry(0.026, 0.03, 0.03, 20), brassMat);
+      const knob = new THREE.Mesh(new THREE.CylinderGeometry(0.026, 0.028, 0.028, 10), brassMat);
       knob.rotation.x = Math.PI / 2;
       knob.position.set(kx, 0.105, 0.132);
       g.add(knob);
     }
 
-    // Status LED
     this.radioLedMat = new THREE.MeshBasicMaterial({ color: 0x6e5440 });
-    const led = new THREE.Mesh(new THREE.SphereGeometry(0.01, 12, 12), this.radioLedMat);
+    const led = new THREE.Mesh(new THREE.SphereGeometry(0.011, 6, 6), this.radioLedMat);
     led.position.set(0.225, 0.258, 0.123);
 
-    // Telescopic antenna
-    const ant = new THREE.Mesh(new THREE.CylinderGeometry(0.004, 0.006, 0.48, 8), brassMat);
-    ant.position.set(0.22, 0.51, -0.07);
+    const ant = new THREE.Mesh(new THREE.CylinderGeometry(0.004, 0.006, 0.45, 5), brassMat);
+    ant.position.set(0.22, 0.5, -0.07);
     ant.rotation.z = -0.18;
 
     g.add(cabinet, dial, led, ant);
@@ -2087,62 +1997,49 @@ class CozyCafeApp {
   }
 
   buildSeatingAndDecor() {
-    const woodMat = new THREE.MeshStandardMaterial({
-      map: this.textures.walnut.map,
-      roughness: 0.58,
-    });
-    const marbleMat = new THREE.MeshStandardMaterial({
-      map: this.textures.marble.map,
-      roughness: 0.28,
-    });
-    const ironMat = new THREE.MeshStandardMaterial({
-      color: 0x221b17,
-      metalness: 0.72,
-      roughness: 0.42,
-    });
+    const woodMat = new THREE.MeshStandardMaterial({ map: this.textures.walnut.map, roughness: 0.6 });
+    const marbleMat = new THREE.MeshStandardMaterial({ map: this.textures.marble.map, roughness: 0.3 });
+    const ironMat = new THREE.MeshStandardMaterial({ color: 0x221b17, metalness: 0.7, roughness: 0.45 });
 
-    // Cozy rug near seating zone
+    // Woven rug in cafe seating room (+Z, visible beyond counter)
     const rug = new THREE.Mesh(
-      new THREE.CircleGeometry(1.75, 40),
+      new THREE.CircleGeometry(1.65, 18),
       new THREE.MeshStandardMaterial({ color: 0x8f5539, roughness: 0.96 })
     );
     rug.rotation.x = -Math.PI / 2;
-    rug.position.set(2.3, 0.008, 2.2);
+    rug.position.set(2.3, 0.008, 3.05);
     rug.receiveShadow = true;
     this.scene.add(rug);
 
-    // Two round bistro tables + bentwood chairs
-    this.buildBistroSet(2.25, 1.95, marbleMat, woodMat, ironMat);
-    this.buildBistroSet(-3.15, 2.35, marbleMat, woodMat, ironMat);
+    this.buildBistroSet(2.3, 3.05, marbleMat, woodMat, ironMat);
+    this.buildBistroSet(-2.65, 3.15, marbleMat, woodMat, ironMat);
 
-    // Potted Fiddle-Leaf Fig Plant in corner
-    this.buildFloorPlant(4.35, -1.65);
-    this.buildFloorPlant(-4.85, -1.45);
+    this.buildFloorPlant(4.45, 4.45);
+    this.buildFloorPlant(-4.55, 4.45);
   }
 
   buildBistroSet(x, z, marbleMat, woodMat, ironMat) {
     const g = new THREE.Group();
     g.position.set(x, 0, z);
 
-    const foot = new THREE.Mesh(new THREE.CylinderGeometry(0.32, 0.36, 0.04, 24), ironMat);
+    const foot = new THREE.Mesh(new THREE.CylinderGeometry(0.32, 0.36, 0.04, 12), ironMat);
     foot.position.y = 0.02;
-    const stem = new THREE.Mesh(new THREE.CylinderGeometry(0.045, 0.055, 0.72, 18), ironMat);
+    const stem = new THREE.Mesh(new THREE.CylinderGeometry(0.045, 0.055, 0.72, 8), ironMat);
     stem.position.y = 0.38;
-    stem.castShadow = true;
-    const tableTop = new THREE.Mesh(new THREE.CylinderGeometry(0.56, 0.56, 0.045, 32), marbleMat);
+    const tableTop = new THREE.Mesh(new THREE.CylinderGeometry(0.56, 0.56, 0.045, 14), marbleMat);
     tableTop.position.y = 0.74;
     tableTop.castShadow = true;
     tableTop.receiveShadow = true;
     g.add(foot, stem, tableTop);
 
-    // Small warm flickering candle on table
+    // Small warm flickering candle
     const holder = new THREE.Mesh(
-      new THREE.CylinderGeometry(0.045, 0.038, 0.08, 16),
-      new THREE.MeshPhysicalMaterial({ color: 0xffd2a1, transparent: true, opacity: 0.55, roughness: 0.15 })
+      new THREE.CylinderGeometry(0.045, 0.038, 0.08, 8),
+      new THREE.MeshStandardMaterial({ color: 0xffd2a1, transparent: true, opacity: 0.65, roughness: 0.2 })
     );
     holder.position.y = 0.805;
     const flame = new THREE.Mesh(
-      new THREE.SphereGeometry(0.018, 10, 10),
+      new THREE.SphereGeometry(0.018, 6, 6),
       new THREE.MeshBasicMaterial({ color: 0xffdc7e })
     );
     flame.scale.set(0.75, 1.45, 0.75);
@@ -2150,7 +2047,7 @@ class CozyCafeApp {
     this.candleFlames.push(flame);
     g.add(holder, flame);
 
-    // Two chairs facing each other
+    // Two lightweight bentwood chairs
     for (const [cx, cz, ry] of [
       [-0.86, 0, Math.PI / 2],
       [0.86, 0, -Math.PI / 2],
@@ -2159,7 +2056,7 @@ class CozyCafeApp {
       ch.position.set(cx, 0, cz);
       ch.rotation.y = ry;
 
-      const seat = new THREE.Mesh(new THREE.CylinderGeometry(0.24, 0.22, 0.05, 22), woodMat);
+      const seat = new THREE.Mesh(new THREE.CylinderGeometry(0.24, 0.22, 0.05, 12), woodMat);
       seat.position.y = 0.46;
       seat.castShadow = true;
       ch.add(seat);
@@ -2170,19 +2067,14 @@ class CozyCafeApp {
         [-0.14, 0.14],
         [0.14, 0.14],
       ]) {
-        const leg = new THREE.Mesh(new THREE.CylinderGeometry(0.018, 0.014, 0.45, 10), ironMat);
+        const leg = new THREE.Mesh(new THREE.CylinderGeometry(0.018, 0.014, 0.45, 6), ironMat);
         leg.position.set(lx, 0.225, lz);
-        leg.castShadow = true;
         ch.add(leg);
       }
 
-      const back = new THREE.Mesh(
-        new THREE.TorusGeometry(0.19, 0.022, 10, 22, Math.PI),
-        woodMat
-      );
+      const back = new THREE.Mesh(new THREE.TorusGeometry(0.19, 0.022, 6, 12, Math.PI), woodMat);
       back.position.set(0, 0.69, -0.2);
-      back.castShadow = true;
-      const postL = new THREE.Mesh(new THREE.CylinderGeometry(0.016, 0.016, 0.24, 10), woodMat);
+      const postL = new THREE.Mesh(new THREE.CylinderGeometry(0.016, 0.016, 0.24, 6), woodMat);
       postL.position.set(-0.185, 0.57, -0.2);
       const postR = postL.clone();
       postR.position.x = 0.185;
@@ -2198,35 +2090,32 @@ class CozyCafeApp {
     g.position.set(x, 0, z);
 
     const pot = new THREE.Mesh(
-      new THREE.CylinderGeometry(0.32, 0.24, 0.48, 22),
+      new THREE.CylinderGeometry(0.32, 0.24, 0.48, 10),
       new THREE.MeshStandardMaterial({ color: 0xb97149, roughness: 0.72 })
     );
     pot.position.y = 0.24;
     pot.castShadow = true;
-    pot.receiveShadow = true;
 
     const soil = new THREE.Mesh(
-      new THREE.CylinderGeometry(0.28, 0.28, 0.04, 18),
+      new THREE.CylinderGeometry(0.28, 0.28, 0.04, 10),
       new THREE.MeshStandardMaterial({ color: 0x3b2617, roughness: 0.95 })
     );
     soil.position.y = 0.47;
 
     const trunk = new THREE.Mesh(
-      new THREE.CylinderGeometry(0.028, 0.042, 1.35, 12),
+      new THREE.CylinderGeometry(0.028, 0.042, 1.3, 6),
       new THREE.MeshStandardMaterial({ color: 0x5c422c, roughness: 0.9 })
     );
-    trunk.position.y = 1.08;
-    trunk.castShadow = true;
+    trunk.position.y = 1.06;
 
-    const leafMat = new THREE.MeshStandardMaterial({ color: 0x416b3b, roughness: 0.55 });
-    for (let i = 0; i < 12; i++) {
-      const h = 1.05 + (i / 12) * 0.92;
-      const ang = i * 2.15;
-      const leaf = new THREE.Mesh(new THREE.SphereGeometry(0.22, 12, 10), leafMat);
-      leaf.scale.set(1.3, 0.18, 0.78);
+    const leafMat = new THREE.MeshStandardMaterial({ color: 0x416b3b, roughness: 0.58 });
+    for (let i = 0; i < 7; i++) {
+      const h = 1.12 + (i / 7) * 0.85;
+      const ang = i * 2.2;
+      const leaf = new THREE.Mesh(new THREE.SphereGeometry(0.24, 8, 6), leafMat);
+      leaf.scale.set(1.3, 0.2, 0.8);
       leaf.position.set(Math.cos(ang) * 0.24, h, Math.sin(ang) * 0.24);
-      leaf.rotation.set(0.35, ang, 0.25);
-      leaf.castShadow = true;
+      leaf.rotation.set(0.32, ang, 0.22);
       g.add(leaf);
     }
 
@@ -2235,29 +2124,28 @@ class CozyCafeApp {
   }
 
   buildParticles() {
-    // Floating golden dust motes in the cafe sunlight
-    const count = 90;
+    const count = 36;
     const pos = new Float32Array(count * 3);
     for (let i = 0; i < count; i++) {
-      pos[i * 3] = (Math.random() - 0.5) * 9.5;
-      pos[i * 3 + 1] = 0.8 + Math.random() * 3.4;
-      pos[i * 3 + 2] = -2 + Math.random() * 6.5;
+      pos[i * 3] = (Math.random() - 0.5) * 9.2;
+      pos[i * 3 + 1] = 0.9 + Math.random() * 3.2;
+      pos[i * 3 + 2] = -0.5 + Math.random() * 5.6;
     }
     const geo = new THREE.BufferGeometry();
     geo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
     const mat = new THREE.PointsMaterial({
       color: 0xffe8bd,
-      size: 0.045,
+      size: 0.05,
       transparent: true,
-      opacity: 0.45,
+      opacity: 0.42,
       depthWrite: false,
       blending: THREE.AdditiveBlending,
     });
     this.dustPoints = new THREE.Points(geo, mat);
     this.scene.add(this.dustPoints);
 
-    // Pre-allocate steam sprite pool for coffee cup / milk pitcher / espresso wand
-    for (let i = 0; i < 24; i++) {
+    // Compact steam sprite pool (12 sprites)
+    for (let i = 0; i < 12; i++) {
       const sprite = new THREE.Sprite(
         new THREE.SpriteMaterial({
           map: this.textures.steam,
@@ -2266,7 +2154,7 @@ class CozyCafeApp {
           depthWrite: false,
         })
       );
-      sprite.userData = { active: false, age: 0, maxAge: 1.6, vel: new THREE.Vector3(), scaleBase: 0.14 };
+      sprite.userData = { active: false, age: 0, maxAge: 1.4, vel: new THREE.Vector3(), scaleBase: 0.14 };
       this.scene.add(sprite);
       this.steamParticles.push(sprite);
     }
@@ -2278,9 +2166,9 @@ class CozyCafeApp {
       if (sp.userData.active) continue;
       sp.userData.active = true;
       sp.userData.age = 0;
-      sp.userData.maxAge = 1.1 + Math.random() * 0.7;
+      sp.userData.maxAge = 1.0 + Math.random() * 0.6;
       sp.userData.scaleBase = scaleBase;
-      sp.userData.vel.set((Math.random() - 0.5) * 0.09, speed + Math.random() * 0.18, (Math.random() - 0.5) * 0.09);
+      sp.userData.vel.set((Math.random() - 0.5) * 0.08, speed + Math.random() * 0.16, (Math.random() - 0.5) * 0.08);
       sp.position.copy(origin);
       sp.scale.setScalar(scaleBase);
       sp.material.opacity = 0.0;
@@ -2290,7 +2178,7 @@ class CozyCafeApp {
   }
 
   buildGuideRing() {
-    const geo = new THREE.TorusGeometry(0.28, 0.018, 12, 36);
+    const geo = new THREE.TorusGeometry(0.28, 0.018, 6, 20);
     const mat = new THREE.MeshBasicMaterial({
       color: 0xffc66e,
       transparent: true,
@@ -2313,7 +2201,7 @@ class CozyCafeApp {
   }
 
   /* ============================================================================
-   *  8. STYLIZED REALISTIC 3D CUSTOMERS
+   *  8. STYLIZED 3D CUSTOMERS (Lightweight low-poly, facing barista at -Z!)
    * ========================================================================== */
   spawnCustomer() {
     const recipe = RECIPES[Math.floor(Math.random() * RECIPES.length)];
@@ -2339,67 +2227,71 @@ class CozyCafeApp {
 
     const g = new THREE.Group();
 
-    // Legs
+    // Lightweight Capsule limbs
     for (const lx of [-0.1, 0.1]) {
-      const leg = new THREE.Mesh(new THREE.CapsuleGeometry(0.072, 0.48, 8, 14), pantMat);
+      const leg = new THREE.Mesh(new THREE.CapsuleGeometry(0.072, 0.48, 4, 8), pantMat);
       leg.position.set(lx, 0.34, 0);
-      leg.castShadow = true;
       g.add(leg);
     }
 
-    // Torso
-    const torso = new THREE.Mesh(new THREE.CapsuleGeometry(0.2, 0.42, 10, 18), shirtMat);
+    const torso = new THREE.Mesh(new THREE.CapsuleGeometry(0.2, 0.42, 4, 10), shirtMat);
     torso.position.y = 0.96;
     torso.castShadow = true;
     g.add(torso);
 
-    // Arms
-    const armL = new THREE.Mesh(new THREE.CapsuleGeometry(0.056, 0.38, 8, 12), shirtMat);
-    armL.position.set(-0.27, 0.98, 0);
-    armL.rotation.z = 0.14;
-    armL.castShadow = true;
+    const armL = new THREE.Mesh(new THREE.CapsuleGeometry(0.056, 0.36, 4, 8), shirtMat);
+    armL.position.set(-0.215, 0.88, 0);
+    armL.rotation.z = 0;
     const armR = armL.clone();
-    armR.position.x = 0.27;
-    armR.rotation.z = -0.14;
+    armR.position.x = 0.215;
+    armR.rotation.z = 0;
     g.add(armL, armR);
 
-    // Head
-    const head = new THREE.Mesh(new THREE.SphereGeometry(0.21, 24, 20), skinMat);
+    const head = new THREE.Mesh(new THREE.SphereGeometry(0.21, 12, 10), skinMat);
     head.position.y = 1.48;
     head.castShadow = true;
     g.add(head);
 
-    // Hair cap + optional bun
     const hair = new THREE.Mesh(
-      new THREE.SphereGeometry(0.222, 22, 16, 0, Math.PI * 2, 0, Math.PI * 0.62),
+      new THREE.SphereGeometry(0.222, 12, 8, 0, Math.PI * 2, 0, Math.PI * 0.62),
       hairMat
     );
-    hair.position.set(0, 1.5, -0.02);
+    hair.position.set(0, 1.5, 0.02);
     g.add(hair);
 
     if (Math.random() > 0.5) {
-      const bun = new THREE.Mesh(new THREE.SphereGeometry(0.095, 14, 12), hairMat);
-      bun.position.set(0, 1.66, -0.16);
+      const bun = new THREE.Mesh(new THREE.SphereGeometry(0.095, 8, 7), hairMat);
+      bun.position.set(0, 1.66, 0.16);
       g.add(bun);
     }
 
-    // Eyes & rosy cheeks facing the counter (-Z)
+    // Face on local -Z so rotation.y = 0 faces the barista straight across the counter!
     const eyeMat = new THREE.MeshBasicMaterial({ color: 0x1b120e });
     for (const ex of [-0.072, 0.072]) {
-      const eye = new THREE.Mesh(new THREE.SphereGeometry(0.022, 10, 10), eyeMat);
+      const eye = new THREE.Mesh(new THREE.SphereGeometry(0.022, 6, 6), eyeMat);
       eye.position.set(ex, 1.49, -0.19);
       g.add(eye);
     }
     const cheekMat = new THREE.MeshBasicMaterial({ color: 0xe68b80, transparent: true, opacity: 0.45 });
     for (const cx of [-0.115, 0.115]) {
-      const cheek = new THREE.Mesh(new THREE.SphereGeometry(0.026, 8, 8), cheekMat);
+      const cheek = new THREE.Mesh(new THREE.SphereGeometry(0.026, 6, 6), cheekMat);
       cheek.scale.set(1.2, 0.7, 0.4);
       cheek.position.set(cx, 1.43, -0.18);
       g.add(cheek);
     }
 
-    g.position.set(-4.6, 0, 1.8);
-    g.rotation.y = Math.PI; // will lerp toward facing counter
+    // Subtle smile
+    const smile = new THREE.Mesh(
+      new THREE.TorusGeometry(0.04, 0.008, 4, 8, Math.PI),
+      new THREE.MeshBasicMaterial({ color: 0x6e3a2a })
+    );
+    smile.position.set(0, 1.41, -0.196);
+    smile.rotation.z = Math.PI;
+    g.add(smile);
+
+    // Walk in from the cafe room (+Z) to the front of the counter facing the barista (-Z)
+    g.position.set(3.4, 0, 3.6);
+    g.rotation.y = 0.85;
     this.registerInteractable(g, 'serve', `Hantar ${recipe.name} kepada ${name}`);
     this.scene.add(g);
 
@@ -2408,14 +2300,13 @@ class CozyCafeApp {
       armR,
       name,
       state: 'entering', // entering | waiting | happy | leaving
-      targetPos: new THREE.Vector3(0.32, 0, 0.55),
-      exitPos: new THREE.Vector3(4.5, 0, 2.2),
+      targetPos: new THREE.Vector3(-0.22, 0, 1.24),
+      exitPos: new THREE.Vector3(-4.0, 0, 3.8),
       happyTimer: 0,
     };
     this.currentOrder = recipe;
     this.stepIndex = 0;
 
-    // Reset serving cup
     if (this.cupLiquidMesh) {
       this.cupLiquidMesh.visible = false;
       this.cupLiquidMesh.position.y = 0.04;
@@ -2596,7 +2487,6 @@ class CozyCafeApp {
       this.hud.orderChecklist.appendChild(li);
     });
 
-    // Bubble above customer head
     this.hud.bubble.classList.remove('hidden');
     this.hud.bubbleIcon.textContent = order.icon;
     this.hud.bubbleName.textContent = order.name;
@@ -2635,7 +2525,7 @@ class CozyCafeApp {
 
     this.renderer.domElement.addEventListener('pointerup', (e) => {
       const dist = Math.hypot(e.clientX - downPos.x, e.clientY - downPos.y);
-      if (dist > 6) return; // Ignore camera orbit drags
+      if (dist > 6) return;
       this.pointer.x = (e.clientX / window.innerWidth) * 2 - 1;
       this.pointer.y = -(e.clientY / window.innerHeight) * 2 + 1;
       const hit = this.pickInteractable();
@@ -2695,17 +2585,20 @@ class CozyCafeApp {
     const dt = Math.min(this.clock.getDelta(), 0.05);
     this.elapsed += dt;
 
-    // Smooth camera preset transition
     if (this.camLerp) {
-      this.camera.position.lerp(this.camLerp.pos, 0.065);
-      this.controls.target.lerp(this.camLerp.target, 0.065);
+      this.camera.position.lerp(this.camLerp.pos, 0.075);
+      this.controls.target.lerp(this.camLerp.target, 0.075);
       if (this.camera.position.distanceTo(this.camLerp.pos) < 0.03) {
         this.camLerp = null;
       }
     }
     this.controls.update();
 
-    // Active brewing / grinding / steaming progress
+    // Clamp camera safely inside the cafe walls so it never clips outside
+    this.camera.position.x = THREE.MathUtils.clamp(this.camera.position.x, -4.9, 4.9);
+    this.camera.position.y = THREE.MathUtils.clamp(this.camera.position.y, 0.9, 4.3);
+    this.camera.position.z = THREE.MathUtils.clamp(this.camera.position.z, -2.95, 4.95);
+
     if (this.busyAction) {
       this.busyAction.elapsed += dt;
       const pct = Math.min(1, this.busyAction.elapsed / this.busyAction.duration);
@@ -2714,12 +2607,14 @@ class CozyCafeApp {
 
       if (this.busyAction.key === 'brew' && this.cupLiquidMesh) {
         this.cupLiquidMesh.position.y = 0.045 + pct * 0.075;
-        if (Math.random() < 0.25) {
-          this.emitSteam(new THREE.Vector3(-1.25, this.counterTopY + 0.19, -0.63), 1, 0.12, 0.42);
+        if (this.brewStreamMesh && Math.random() < 0.22) {
+          this.brewStreamMesh.getWorldPosition(this._tmpVec);
+          this.emitSteam(this._tmpVec, 1, 0.12, 0.4);
         }
       }
-      if (this.busyAction.key === 'steam' && Math.random() < 0.35) {
-        this.emitSteam(new THREE.Vector3(-0.32, this.counterTopY + 0.26, -0.74), 1, 0.16, 0.52);
+      if (this.busyAction.key === 'steam' && Math.random() < 0.28) {
+        this._tmpVec.copy(this.pitcherBasePos).setY(this.counterTopY + 0.25);
+        this.emitSteam(this._tmpVec, 1, 0.15, 0.48);
       }
 
       if (pct >= 1) {
@@ -2730,16 +2625,16 @@ class CozyCafeApp {
       }
     }
 
-    // Subtle grinder vibration during grind
+    // Grinder shake during grind
     if (this.grinderShake > 0) {
       this.grinderShake -= dt;
-      this.grinderGroup.position.x = -2.25 + Math.sin(this.elapsed * 58) * 0.008;
-      this.grinderGroup.position.z = -0.82 + Math.cos(this.elapsed * 52) * 0.006;
+      this.grinderGroup.position.x = this.grinderBasePos.x + Math.sin(this.elapsed * 58) * 0.008;
+      this.grinderGroup.position.z = this.grinderBasePos.z + Math.cos(this.elapsed * 52) * 0.006;
     } else {
-      this.grinderGroup.position.set(-2.25, this.counterTopY, -0.82);
+      this.grinderGroup.position.copy(this.grinderBasePos);
     }
 
-    // Milk pitcher subtle tilt while steaming
+    // Milk pitcher tilt during steam
     if (this.pitcherTilt > 0) {
       this.pitcherTilt -= dt;
       this.pitcherGroup.rotation.z = Math.sin(this.elapsed * 8) * 0.14;
@@ -2749,12 +2644,12 @@ class CozyCafeApp {
       this.pitcherGroup.position.y += (this.counterTopY - this.pitcherGroup.position.y) * 0.15;
     }
 
-    // Ambient gentle steam from brewed coffee cup
-    if (this.cupLiquidMesh && this.cupLiquidMesh.visible && Math.random() < 0.065) {
-      this.emitSteam(new THREE.Vector3(0.32, this.counterTopY + 0.17, -0.62), 1, 0.11, 0.24);
+    // Ambient steam from brewed coffee cup
+    if (this.cupLiquidMesh && this.cupLiquidMesh.visible && Math.random() < 0.055) {
+      this._tmpVec.copy(this.cupBasePos).setY(this.counterTopY + 0.17);
+      this.emitSteam(this._tmpVec, 1, 0.11, 0.24);
     }
 
-    // Update steam particle pool
     for (const sp of this.steamParticles) {
       if (!sp.userData.active) continue;
       sp.userData.age += dt;
@@ -2765,36 +2660,24 @@ class CozyCafeApp {
         continue;
       }
       sp.position.addScaledVector(sp.userData.vel, dt);
-      sp.position.x += Math.sin(this.elapsed * 2 + sp.userData.age * 4) * 0.0012;
-      const scale = sp.userData.scaleBase * (0.8 + t * 1.9);
-      sp.scale.setScalar(scale);
+      sp.scale.setScalar(sp.userData.scaleBase * (0.8 + t * 1.8));
       sp.material.opacity = t < 0.25 ? (t / 0.25) * 0.34 : (1 - (t - 0.25) / 0.75) * 0.34;
     }
 
-    // Subtle floating dust drift
     if (this.dustPoints) {
-      this.dustPoints.rotation.y = Math.sin(this.elapsed * 0.08) * 0.04;
-      this.dustPoints.position.y = Math.sin(this.elapsed * 0.25) * 0.08;
+      this.dustPoints.rotation.y = Math.sin(this.elapsed * 0.08) * 0.03;
     }
 
-    // Cozy pendant + candle flicker
     this.candleFlames.forEach((f, i) => {
       f.scale.y = 1.38 + Math.sin(this.elapsed * 11 + i * 2) * 0.16;
     });
     this.pendantLights.forEach((l, i) => {
-      l.intensity = 2.05 + Math.sin(this.elapsed * 1.6 + i * 1.4) * 0.08;
+      l.intensity = 1.95 + Math.sin(this.elapsed * 1.6 + i * 1.4) * 0.08;
     });
 
-    // Update customer lifecycle
     this.updateCustomer(dt);
-
-    // Update floating golden guide ring on next required object
     this.updateGuideRing();
-
-    // Update hover tooltip
     this.updateHover();
-
-    // Project customer speech bubble
     this.updateCustomerBubblePos();
 
     this.renderer.render(this.scene, this.camera);
@@ -2811,9 +2694,9 @@ class CozyCafeApp {
 
     const c = this.currentCustomer;
     if (c.state === 'entering') {
-      c.group.position.lerp(c.targetPos, dt * 1.75);
+      c.group.position.lerp(c.targetPos, dt * 1.8);
       c.group.position.y = Math.abs(Math.sin(this.elapsed * 7.5)) * 0.04;
-      c.group.rotation.y = THREE.MathUtils.lerp(c.group.rotation.y, 0.62, dt * 3);
+      c.group.rotation.y = THREE.MathUtils.lerp(c.group.rotation.y, 0.06, dt * 3);
       if (c.group.position.distanceTo(c.targetPos) < 0.09) {
         c.group.position.copy(c.targetPos);
         c.state = 'waiting';
@@ -2822,26 +2705,25 @@ class CozyCafeApp {
       }
     } else if (c.state === 'waiting') {
       c.group.position.y = Math.sin(this.elapsed * 2.1) * 0.014;
-      c.group.rotation.y = 0.62 + Math.sin(this.elapsed * 0.9) * 0.08;
+      c.group.rotation.y = 0.06 + Math.sin(this.elapsed * 0.9) * 0.06;
     } else if (c.state === 'happy') {
       c.happyTimer -= dt;
       c.group.position.y = Math.abs(Math.sin(this.elapsed * 8.5)) * 0.1;
       c.armR.rotation.z = -2.4 + Math.sin(this.elapsed * 12) * 0.25;
       if (c.happyTimer <= 0) {
-        c.armR.rotation.z = -0.14;
+        c.armR.rotation.z = 0;
         c.state = 'leaving';
       }
     } else if (c.state === 'leaving') {
       c.group.position.lerp(c.exitPos, dt * 1.55);
       c.group.position.y = Math.abs(Math.sin(this.elapsed * 7.5)) * 0.04;
-      c.group.rotation.y = THREE.MathUtils.lerp(c.group.rotation.y, -Math.PI * 0.65, dt * 3);
-      if (c.group.position.distanceTo(c.exitPos) < 0.2) {
-        // Remove customer meshes from interactables
+      c.group.rotation.y = THREE.MathUtils.lerp(c.group.rotation.y, 2.2, dt * 3);
+      if (c.group.position.distanceTo(c.exitPos) < 0.25) {
         this.interactables = this.interactables.filter((m) => !c.group.children.includes(m));
         this.scene.remove(c.group);
         this.currentCustomer = null;
         this.currentOrder = null;
-        this.nextCustomerTimer = 1.6;
+        this.nextCustomerTimer = 1.4;
         this.setStepPrompt('SANTAI', 'Menunggu pelanggan seterusnya...');
       }
     }
@@ -2854,10 +2736,10 @@ class CozyCafeApp {
       return;
     }
     const map = {
-      grind: new THREE.Vector3(-2.25, this.counterTopY + 0.025, -0.82),
-      brew: new THREE.Vector3(-1.25, this.counterTopY + 0.025, -0.78),
-      steam: new THREE.Vector3(-0.32, this.counterTopY + 0.025, -0.74),
-      serve: new THREE.Vector3(0.32, this.counterTopY + 0.025, -0.62),
+      grind: new THREE.Vector3(this.grinderBasePos.x, this.counterTopY + 0.025, this.grinderBasePos.z),
+      brew: new THREE.Vector3(this.espressoGroup.position.x, this.counterTopY + 0.025, this.espressoGroup.position.z - 0.04),
+      steam: new THREE.Vector3(this.pitcherBasePos.x, this.counterTopY + 0.025, this.pitcherBasePos.z),
+      serve: new THREE.Vector3(this.cupBasePos.x, this.counterTopY + 0.025, this.cupBasePos.z),
     };
     const pos = map[key];
     if (!pos) {

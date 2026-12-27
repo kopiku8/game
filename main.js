@@ -81,71 +81,162 @@ const DEFAULT_STATIONS = [
 /* ============================================================================
  *  2. GAME CONSTANTS & RECIPES
  * ========================================================================== */
-const STORAGE_KEY = 'cozy_cafe_3d_state_v1';
+const STORAGE_KEY = 'cozy_cafe_3d_state_v2';
+const STARTING_COINS = 60.0;
+const TABLE_UPGRADE_COST = 45.0;
+
+const STOCK_CONFIG = {
+  beans: { label: 'Biji Kopi', icon: '🫘', max: 1000, starter: 260, unit: 'g', refill: 500, cost: 12.0 },
+  water: { label: 'Air Mineral', icon: '💧', max: 1000, starter: 520, unit: 'ml', refill: 500, cost: 6.0 },
+  milk: { label: 'Susu Segar', icon: '🥛', max: 1000, starter: 380, unit: 'ml', refill: 500, cost: 10.0 },
+  vanilla: { label: 'Sirap Vanilla', icon: '🍯', max: 500, starter: 120, unit: 'ml', refill: 250, cost: 9.0 },
+};
 
 const RECIPES = [
   {
-    id: 'espresso',
+    id: 'espresso_hot',
     name: 'Espresso',
     icon: '☕',
     price: 7.0,
+    temp: 'hot',
     needsMilk: false,
+    needsVanilla: false,
+    isIced: false,
     liquidColor: 0x2a1409,
     foamStyle: 'espresso',
+    cost: { beans: 20, water: 60 },
     steps: ['grind', 'brew', 'serve'],
   },
   {
-    id: 'americano',
+    id: 'americano_hot',
     name: 'Americano',
-    icon: '🫗',
+    icon: '☕',
     price: 9.0,
+    temp: 'hot',
     needsMilk: false,
+    needsVanilla: false,
+    isIced: false,
     liquidColor: 0x3b1f10,
     foamStyle: 'americano',
+    cost: { beans: 20, water: 160 },
     steps: ['grind', 'brew', 'serve'],
   },
   {
-    id: 'latte',
+    id: 'americano_iced',
+    name: 'Iced Americano',
+    icon: '🧊',
+    price: 10.5,
+    temp: 'iced',
+    needsMilk: false,
+    needsVanilla: false,
+    isIced: true,
+    liquidColor: 0x45220e,
+    foamStyle: 'americano',
+    cost: { beans: 20, water: 150 },
+    steps: ['grind', 'brew', 'ice', 'serve'],
+  },
+  {
+    id: 'latte_hot',
     name: 'Latte',
     icon: '🥛',
     price: 12.0,
+    temp: 'hot',
     needsMilk: true,
+    needsVanilla: false,
+    isIced: false,
     liquidColor: 0x9b6b43,
     foamStyle: 'latte',
+    cost: { beans: 20, water: 60, milk: 160 },
     steps: ['grind', 'brew', 'steam', 'serve'],
   },
   {
-    id: 'cappuccino',
+    id: 'latte_iced',
+    name: 'Iced Latte',
+    icon: '🧋',
+    price: 13.5,
+    temp: 'iced',
+    needsMilk: true,
+    needsVanilla: false,
+    isIced: true,
+    liquidColor: 0xb18359,
+    foamStyle: 'latte',
+    cost: { beans: 20, water: 60, milk: 150 },
+    steps: ['grind', 'brew', 'steam', 'ice', 'serve'],
+  },
+  {
+    id: 'cappuccino_hot',
     name: 'Cappuccino',
     icon: '🍵',
     price: 13.0,
+    temp: 'hot',
     needsMilk: true,
+    needsVanilla: false,
+    isIced: false,
     liquidColor: 0xb7895c,
     foamStyle: 'cappuccino',
+    cost: { beans: 20, water: 60, milk: 150 },
     steps: ['grind', 'brew', 'steam', 'serve'],
+  },
+  {
+    id: 'vanilla_hot',
+    name: 'Vanilla Latte',
+    icon: '🍯',
+    price: 14.5,
+    temp: 'hot',
+    needsMilk: true,
+    needsVanilla: true,
+    isIced: false,
+    liquidColor: 0xc29362,
+    foamStyle: 'latte',
+    cost: { beans: 20, water: 60, milk: 150, vanilla: 30 },
+    steps: ['grind', 'brew', 'steam', 'syrup', 'serve'],
+  },
+  {
+    id: 'vanilla_iced',
+    name: 'Iced Vanilla Latte',
+    icon: '🥤',
+    price: 16.0,
+    temp: 'iced',
+    needsMilk: true,
+    needsVanilla: true,
+    isIced: true,
+    liquidColor: 0xc89a6b,
+    foamStyle: 'latte',
+    cost: { beans: 20, water: 60, milk: 140, vanilla: 30 },
+    steps: ['grind', 'brew', 'steam', 'syrup', 'ice', 'serve'],
   },
 ];
 
 const STEP_LABELS = {
   grind: {
-    badge: 'LANGKAH 1',
+    badge: 'KISAR',
     short: 'Kisar biji kopi',
-    prompt: 'Klik Mesin Grinder untuk mengisar biji kopi segar.',
+    prompt: 'Klik Mesin Grinder untuk mengisar biji kopi.',
   },
   brew: {
-    badge: 'LANGKAH 2',
-    short: 'Ekstrak espreso',
-    prompt: 'Klik Mesin Espresso untuk mengekstrak kopi panas.',
+    badge: 'EKSTRAK',
+    short: 'Ekstrak kopi',
+    prompt: 'Klik Mesin Espresso (guna air mineral).',
   },
   steam: {
-    badge: 'LANGKAH 3',
-    short: 'Stim susu',
-    prompt: 'Klik Pitcher Susu untuk membuat buih susu gebu.',
+    badge: 'SUSU',
+    short: 'Tambah susu',
+    prompt: 'Klik Pitcher Susu untuk susu segar.',
+  },
+  syrup: {
+    badge: 'SIRAP',
+    short: 'Pam sirap vanilla',
+    prompt: 'Klik Botol Sirap Vanilla untuk perisa vanilla.',
+  },
+  ice: {
+    badge: 'AIS',
+    short: 'Tambah kiub ais',
+    prompt: 'Klik Bekas Ais untuk minuman sejuk!',
   },
   serve: {
     badge: 'HANTAR',
-    short: 'Hantar ke pelanggan',
-    prompt: 'Klik Cawan Kopi atau Pelanggan untuk menghantar pesanan!',
+    short: 'Hantar pesanan',
+    prompt: 'Klik Cawan Kopi atau Pelanggan untuk menghantar!',
   },
 };
 
@@ -1192,9 +1283,30 @@ class CozyCafeApp {
     this.loadingBar = document.getElementById('loading-bar-fill');
 
     const saved = loadSavedState();
-    this.coins = Number.isFinite(saved.coins) ? saved.coins : 0;
+    this.coins = Number.isFinite(saved.coins) ? saved.coins : STARTING_COINS;
     this.ordersCompleted = Number.isFinite(saved.ordersCompleted) ? saved.ordersCompleted : 0;
     this.starsTotal = Number.isFinite(saved.starsTotal) ? saved.starsTotal : 0;
+    this.hasExtraTable = Boolean(saved.hasExtraTable);
+
+    // Inventory stock (beans, mineral water, milk, vanilla syrup)
+    this.stock = {
+      beans: Number.isFinite(saved.stock?.beans) ? saved.stock.beans : STOCK_CONFIG.beans.starter,
+      water: Number.isFinite(saved.stock?.water) ? saved.stock.water : STOCK_CONFIG.water.starter,
+      milk: Number.isFinite(saved.stock?.milk) ? saved.stock.milk : STOCK_CONFIG.milk.starter,
+      vanilla: Number.isFinite(saved.stock?.vanilla) ? saved.stock.vanilla : STOCK_CONFIG.vanilla.starter,
+    };
+
+    // Daily Sales Ledger
+    this.ledger = saved.ledger && typeof saved.ledger === 'object'
+      ? {
+          day: Number.isFinite(saved.ledger.day) ? saved.ledger.day : 1,
+          entries: Array.isArray(saved.ledger.entries) ? saved.ledger.entries : [],
+          history: Array.isArray(saved.ledger.history) ? saved.ledger.history : [],
+        }
+      : { day: 1, entries: [], history: [] };
+
+    this.lowStockNotified = new Set();
+    this.toastTimer = null;
 
     this.sfx = new SoundFX();
     this.interactables = [];
@@ -1209,11 +1321,14 @@ class CozyCafeApp {
     // Camera transition state
     this.camLerp = null;
 
-    // Active game state
-    this.currentCustomer = null;
+    // Multi-customer & seating state
+    this.customers = [];
+    this.seats = [];
+    this.maxQueue = 3;
+    this.currentCustomer = null; // Front customer currently ordering at counter
     this.currentOrder = null;
     this.stepIndex = 0;
-    this.busyAction = null; // { key, duration, elapsed, onDone }
+    this.busyAction = null;
     this.nextCustomerTimer = 0.8;
 
     // Particles
@@ -1226,18 +1341,49 @@ class CozyCafeApp {
     this.brewStreamMesh = null;
     this.grinderShake = 0;
     this.pitcherTilt = 0;
+    this.syrupPump = 0;
+    this.iceBounce = 0;
     this.cupLiquidMesh = null;
     this.cupLiquidMat = null;
     this.cupGroup = null;
+    this.icedCupGroup = null;
+    this.icedLiquidMat = null;
+    this.icedIceGroup = null;
     this.radioLedMat = null;
     this.radioDialMat = null;
     this.guideRing = null;
+    this.tableMats = null;
 
     // HUD refs
     this.hud = {
+      day: document.getElementById('stat-day'),
       coins: document.getElementById('stat-coins'),
       orders: document.getElementById('stat-orders'),
       stars: document.getElementById('stat-stars'),
+      seats: document.getElementById('stat-seats'),
+      seatsWrap: document.getElementById('stat-seats-wrap'),
+      stockBtn: document.getElementById('btn-stock-open'),
+      stockDot: document.getElementById('stock-alert-dot'),
+      stockModal: document.getElementById('stock-modal'),
+      stockClose: document.getElementById('btn-stock-close'),
+      stockList: document.getElementById('stock-list'),
+      buyTableBtn: document.getElementById('btn-buy-table'),
+      upgradeSeatDesc: document.getElementById('upgrade-seat-desc'),
+      emergencyBox: document.getElementById('emergency-box'),
+      emergencyBtn: document.getElementById('btn-emergency-loan'),
+      ledgerBtn: document.getElementById('btn-ledger-open'),
+      ledgerModal: document.getElementById('ledger-modal'),
+      ledgerClose: document.getElementById('btn-ledger-close'),
+      ledgerDayLabel: document.getElementById('ledger-day-label'),
+      ledgerRevenue: document.getElementById('ledger-revenue'),
+      ledgerExpense: document.getElementById('ledger-expense'),
+      ledgerProfit: document.getElementById('ledger-profit'),
+      ledgerBreakdown: document.getElementById('ledger-breakdown'),
+      ledgerTbody: document.getElementById('ledger-tbody'),
+      ledgerHistoryWrap: document.getElementById('ledger-history-wrap'),
+      ledgerHistoryList: document.getElementById('ledger-history-list'),
+      newDayBtn: document.getElementById('btn-new-day'),
+      toast: document.getElementById('game-toast'),
       sfxBtn: document.getElementById('btn-sfx-toggle'),
       sfxIcon: document.getElementById('sfx-icon'),
       stepBadge: document.getElementById('step-badge'),
@@ -1247,11 +1393,16 @@ class CozyCafeApp {
       actionLabel: document.getElementById('action-progress-label'),
       orderCard: document.getElementById('order-card'),
       orderPrice: document.getElementById('order-price'),
+      orderTempTag: document.getElementById('order-temp-tag'),
+      orderServiceTag: document.getElementById('order-service-tag'),
+      orderQueueTag: document.getElementById('order-queue-tag'),
       orderIcon: document.getElementById('order-icon'),
       orderName: document.getElementById('order-name'),
       orderCustomer: document.getElementById('order-customer-name'),
       orderChecklist: document.getElementById('order-checklist'),
       bubble: document.getElementById('customer-bubble'),
+      bubbleTempTag: document.getElementById('bubble-temp-tag'),
+      bubbleServiceTag: document.getElementById('bubble-service-tag'),
       bubbleIcon: document.getElementById('bubble-drink-icon'),
       bubbleName: document.getElementById('bubble-drink-name'),
       bubbleSteps: document.getElementById('bubble-steps'),
@@ -1285,6 +1436,8 @@ class CozyCafeApp {
 
     this.bindEvents();
     this.updateStatsUI();
+    this.updateStockAlertUI();
+    this.updateSeatsUI();
     this.setStepPrompt('SELAMAT DATANG', 'Pelanggan pertama sedang menuju ke kaunter...');
 
     this.setLoading(100);
@@ -1697,7 +1850,7 @@ class CozyCafeApp {
     // All appliances rotated Math.PI so their front faces -Z (toward the barista!).
 
     // 1. INTERACTIVE COFFEE GRINDER (far left of barista)
-    this.grinderBasePos = new THREE.Vector3(1.56, this.counterTopY, -0.04);
+    this.grinderBasePos = new THREE.Vector3(1.62, this.counterTopY, -0.04);
     this.grinderGroup = this.buildGrinder(steelMat, darkWoodMat);
     this.grinderGroup.position.copy(this.grinderBasePos);
     this.grinderGroup.rotation.y = Math.PI;
@@ -1706,42 +1859,63 @@ class CozyCafeApp {
 
     // 2. INTERACTIVE ESPRESSO MACHINE (mid-left, gauge & portafilters facing barista!)
     this.espressoGroup = this.buildEspressoMachine(steelMat, brassMat, darkWoodMat);
-    this.espressoGroup.position.set(0.68, this.counterTopY, -0.06);
+    this.espressoGroup.position.set(0.74, this.counterTopY, -0.06);
     this.espressoGroup.rotation.y = Math.PI;
     this.scene.add(this.espressoGroup);
-    this.registerInteractable(this.espressoGroup, 'brew', 'Mesin Espresso — Ekstrak kopi panas');
+    this.registerInteractable(this.espressoGroup, 'brew', 'Mesin Espresso — Ekstrak kopi (air mineral)');
 
     // 3. INTERACTIVE MILK PITCHER (center)
-    this.pitcherBasePos = new THREE.Vector3(-0.2, this.counterTopY, -0.04);
+    this.pitcherBasePos = new THREE.Vector3(-0.04, this.counterTopY, -0.06);
     this.pitcherGroup = this.buildMilkPitcher(steelMat);
     this.pitcherGroup.position.copy(this.pitcherBasePos);
     this.pitcherGroup.rotation.y = Math.PI;
     this.scene.add(this.pitcherGroup);
-    this.registerInteractable(this.pitcherGroup, 'steam', 'Pitcher Susu — Stim buih susu');
+    this.registerInteractable(this.pitcherGroup, 'steam', 'Pitcher Susu — Tambah susu segar');
 
-    // 4. INTERACTIVE SERVING CUP & SAUCER (right-center, near handoff)
-    this.cupBasePos = new THREE.Vector3(-0.74, this.counterTopY, 0.08);
+    // 4. INTERACTIVE VANILLA SYRUP BOTTLE
+    this.syrupBasePos = new THREE.Vector3(-0.42, this.counterTopY, -0.09);
+    this.syrupGroup = this.buildVanillaSyrupBottle(brassMat);
+    this.syrupGroup.position.copy(this.syrupBasePos);
+    this.syrupGroup.rotation.y = Math.PI;
+    this.scene.add(this.syrupGroup);
+    this.registerInteractable(this.syrupGroup, 'syrup', 'Sirap Vanilla — Pam perisa vanilla');
+
+    // 5. INTERACTIVE ICE BUCKET
+    this.iceBasePos = new THREE.Vector3(-0.38, this.counterTopY, 0.25);
+    this.iceGroup = this.buildIceBucket(steelMat);
+    this.iceGroup.position.copy(this.iceBasePos);
+    this.scene.add(this.iceGroup);
+    this.registerInteractable(this.iceGroup, 'ice', 'Bekas Ais — Tambah kiub ais');
+
+    // 6. INTERACTIVE SERVING SPOT (Hot porcelain cup OR Iced tumbler!)
+    this.cupBasePos = new THREE.Vector3(-0.88, this.counterTopY, 0.08);
     this.cupGroup = this.buildServingCup();
     this.cupGroup.position.copy(this.cupBasePos);
     this.cupGroup.rotation.y = Math.PI;
     this.scene.add(this.cupGroup);
     this.registerInteractable(this.cupGroup, 'serve', 'Cawan Kopi — Hantar kepada pelanggan');
 
+    this.icedCupGroup = this.buildIcedTumbler();
+    this.icedCupGroup.position.copy(this.cupBasePos);
+    this.icedCupGroup.visible = false;
+    this.scene.add(this.icedCupGroup);
+    this.registerInteractable(this.icedCupGroup, 'serve', 'Cawan Ais — Hantar kepada pelanggan');
+
     // Brass service bell
     const bellBase = new THREE.Mesh(new THREE.CylinderGeometry(0.078, 0.082, 0.024, 12), darkWoodMat);
-    bellBase.position.set(-1.18, this.counterTopY + 0.012, 0.16);
+    bellBase.position.set(-1.3, this.counterTopY + 0.012, 0.16);
     const bellDome = new THREE.Mesh(
       new THREE.SphereGeometry(0.065, 12, 8, 0, Math.PI * 2, 0, Math.PI * 0.55),
       brassMat
     );
-    bellDome.position.set(-1.18, this.counterTopY + 0.022, 0.16);
+    bellDome.position.set(-1.3, this.counterTopY + 0.022, 0.16);
     const bellPin = new THREE.Mesh(new THREE.CylinderGeometry(0.01, 0.01, 0.028, 6), brassMat);
-    bellPin.position.set(-1.18, this.counterTopY + 0.09, 0.16);
+    bellPin.position.set(-1.3, this.counterTopY + 0.09, 0.16);
     this.scene.add(bellBase, bellDome, bellPin);
 
-    // 5. INTERACTIVE VINTAGE 3D RADIO (barista's right side, angled inward toward barista!)
+    // 7. INTERACTIVE VINTAGE 3D RADIO (barista's right side, angled inward toward barista!)
     this.radioGroup = this.buildVintageRadio(woodMat, brassMat);
-    this.radioGroup.position.set(-1.62, this.counterTopY, -0.06);
+    this.radioGroup.position.set(-1.76, this.counterTopY, -0.06);
     this.radioGroup.rotation.y = Math.PI - 0.36;
     this.scene.add(this.radioGroup);
     this.registerInteractable(this.radioGroup, 'radio', 'Radio Kafe 3D — Main / Henti siaran langsung');
@@ -1953,6 +2127,103 @@ class CozyCafeApp {
     return g;
   }
 
+  buildVanillaSyrupBottle(brassMat) {
+    const g = new THREE.Group();
+    const amberMat = new THREE.MeshStandardMaterial({ color: 0xb9742a, roughness: 0.24, metalness: 0.08 });
+    const labelMat = new THREE.MeshStandardMaterial({ color: 0xf7ebd6, roughness: 0.85 });
+
+    const body = new THREE.Mesh(new THREE.CylinderGeometry(0.055, 0.058, 0.24, 10), amberMat);
+    body.position.y = 0.12;
+    body.castShadow = true;
+
+    const label = new THREE.Mesh(new THREE.CylinderGeometry(0.059, 0.059, 0.1, 10, 1, true), labelMat);
+    label.position.y = 0.115;
+
+    const neck = new THREE.Mesh(new THREE.CylinderGeometry(0.024, 0.052, 0.075, 8), amberMat);
+    neck.position.y = 0.275;
+
+    const pumpStem = new THREE.Mesh(new THREE.CylinderGeometry(0.016, 0.018, 0.06, 8), brassMat);
+    pumpStem.position.y = 0.34;
+    const pumpHead = new THREE.Mesh(new THREE.BoxGeometry(0.025, 0.018, 0.075), brassMat);
+    pumpHead.position.set(0, 0.375, 0.02);
+
+    g.add(body, label, neck, pumpStem, pumpHead);
+    return g;
+  }
+
+  buildIceBucket(steelMat) {
+    const g = new THREE.Group();
+    const bucket = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.088, 0.15, 12), steelMat);
+    bucket.position.y = 0.075;
+    bucket.castShadow = true;
+
+    const iceMat = new THREE.MeshStandardMaterial({ color: 0xdff2ff, roughness: 0.18, metalness: 0.05 });
+    for (const [ix, iy, iz, ry] of [
+      [-0.032, 0.155, -0.02, 0.3],
+      [0.032, 0.16, -0.015, -0.4],
+      [0.0, 0.158, 0.035, 0.6],
+      [-0.015, 0.18, 0.005, 0.9],
+      [0.025, 0.178, 0.025, -0.7],
+    ]) {
+      const cube = new THREE.Mesh(new THREE.BoxGeometry(0.046, 0.042, 0.046), iceMat);
+      cube.position.set(ix, iy, iz);
+      cube.rotation.set(0.25, ry, 0.18);
+      g.add(cube);
+    }
+
+    const scoop = new THREE.Mesh(new THREE.BoxGeometry(0.028, 0.012, 0.1), steelMat);
+    scoop.position.set(0.048, 0.185, 0.01);
+    scoop.rotation.set(0.55, 0.25, 0);
+    g.add(bucket, scoop);
+    return g;
+  }
+
+  buildIcedTumbler() {
+    const g = new THREE.Group();
+    const cupMat = new THREE.MeshStandardMaterial({
+      color: 0xeff8ff,
+      transparent: true,
+      opacity: 0.42,
+      roughness: 0.12,
+    });
+    const glass = new THREE.Mesh(new THREE.CylinderGeometry(0.074, 0.055, 0.21, 12), cupMat);
+    glass.position.y = 0.105;
+    glass.castShadow = true;
+
+    this.icedLiquidMat = new THREE.MeshStandardMaterial({ color: 0x5c3018, roughness: 0.25 });
+    const liquid = new THREE.Mesh(new THREE.CylinderGeometry(0.066, 0.05, 0.145, 10), this.icedLiquidMat);
+    liquid.position.y = 0.08;
+    liquid.visible = false;
+    this.icedLiquidMesh = liquid;
+
+    // Floating ice cubes (shown after ice step)
+    const iceGroup = new THREE.Group();
+    const iceMat = new THREE.MeshStandardMaterial({ color: 0xe9f7ff, roughness: 0.18 });
+    for (const [ix, iz, ry] of [
+      [-0.022, -0.015, 0.3],
+      [0.024, -0.012, -0.5],
+      [0.0, 0.024, 0.8],
+    ]) {
+      const c = new THREE.Mesh(new THREE.BoxGeometry(0.036, 0.032, 0.036), iceMat);
+      c.position.set(ix, 0.145, iz);
+      c.rotation.set(0.2, ry, 0.15);
+      iceGroup.add(c);
+    }
+    iceGroup.visible = false;
+    this.icedIceGroup = iceGroup;
+
+    // Caramel straw
+    const straw = new THREE.Mesh(
+      new THREE.CylinderGeometry(0.006, 0.006, 0.28, 6),
+      new THREE.MeshStandardMaterial({ color: 0xd99b52, roughness: 0.5 })
+    );
+    straw.position.set(0.018, 0.165, 0);
+    straw.rotation.z = -0.14;
+
+    g.add(liquid, iceGroup, glass, straw);
+    return g;
+  }
+
   buildVintageRadio(woodMat, brassMat) {
     const g = new THREE.Group();
 
@@ -2014,9 +2285,11 @@ class CozyCafeApp {
   }
 
   buildSeatingAndDecor() {
-    const woodMat = new THREE.MeshStandardMaterial({ map: this.textures.walnut.map, roughness: 0.6 });
-    const marbleMat = new THREE.MeshStandardMaterial({ map: this.textures.marble.map, roughness: 0.3 });
-    const ironMat = new THREE.MeshStandardMaterial({ color: 0x221b17, metalness: 0.7, roughness: 0.45 });
+    this.tableMats = {
+      wood: new THREE.MeshStandardMaterial({ map: this.textures.walnut.map, roughness: 0.6 }),
+      marble: new THREE.MeshStandardMaterial({ map: this.textures.marble.map, roughness: 0.3 }),
+      iron: new THREE.MeshStandardMaterial({ color: 0x221b17, metalness: 0.7, roughness: 0.45 }),
+    };
 
     // Woven rug in cafe seating room (+Z, visible beyond counter)
     const rug = new THREE.Mesh(
@@ -2028,8 +2301,12 @@ class CozyCafeApp {
     rug.receiveShadow = true;
     this.scene.add(rug);
 
-    this.buildBistroSet(2.3, 3.05, marbleMat, woodMat, ironMat);
-    this.buildBistroSet(-2.65, 3.15, marbleMat, woodMat, ironMat);
+    this.buildBistroSet(2.3, 3.05, this.tableMats.marble, this.tableMats.wood, this.tableMats.iron);
+    this.buildBistroSet(-2.65, 3.15, this.tableMats.marble, this.tableMats.wood, this.tableMats.iron);
+
+    if (this.hasExtraTable) {
+      this.buildBistroSet(-0.15, 4.18, this.tableMats.marble, this.tableMats.wood, this.tableMats.iron);
+    }
 
     this.buildFloorPlant(4.45, 4.45);
     this.buildFloorPlant(-4.55, 4.45);
@@ -2064,10 +2341,10 @@ class CozyCafeApp {
     this.candleFlames.push(flame);
     g.add(holder, flame);
 
-    // Two lightweight bentwood chairs
-    for (const [cx, cz, ry] of [
-      [-0.86, 0, Math.PI / 2],
-      [0.86, 0, -Math.PI / 2],
+    // Two lightweight bentwood chairs registered as Dine-In seats
+    for (const [cx, cz, ry, cupDx] of [
+      [-0.86, 0, Math.PI / 2, -0.32],
+      [0.86, 0, -Math.PI / 2, 0.32],
     ]) {
       const ch = new THREE.Group();
       ch.position.set(cx, 0, cz);
@@ -2097,6 +2374,18 @@ class CozyCafeApp {
       postR.position.x = 0.185;
       ch.add(back, postL, postR);
       g.add(ch);
+
+      // Register world-space seat facing table center (face is on local -Z)
+      const worldSeatPos = new THREE.Vector3(x + cx, 0, z + cz);
+      const faceAngle = cx < 0 ? -Math.PI / 2 : Math.PI / 2;
+      this.seats.push({
+        id: this.seats.length + 1,
+        pos: worldSeatPos,
+        rotY: faceAngle,
+        tableCupPos: new THREE.Vector3(x + cupDx, 0.765, z),
+        occupiedBy: null,
+        tableCupMesh: null,
+      });
     }
 
     this.scene.add(g);
@@ -2481,11 +2770,12 @@ class CozyCafeApp {
       headGroup.add(quiff);
     }
 
-    // Walk in from the cafe room (+Z) to front of counter facing the barista (-Z)
-    g.position.set(3.4, 0, 3.6);
+    // Spawn randomly from cafe room entrance side (+Z)
+    g.position.set(3.2 + Math.random() * 1.1, 0, 3.8 + Math.random() * 0.7);
     g.rotation.y = 0.85;
 
-    // Tag all nested meshes so removal on exit never leaks stale raycast targets
+    const serviceType = Math.random() < 0.62 ? 'dinein' : 'takeaway';
+
     g.traverse((obj) => {
       if (obj.isMesh) {
         obj.userData.interactKey = 'serve';
@@ -2496,7 +2786,7 @@ class CozyCafeApp {
     });
     this.scene.add(g);
 
-    this.currentCustomer = {
+    const customer = {
       group: g,
       headGroup,
       armL,
@@ -2506,27 +2796,370 @@ class CozyCafeApp {
       eyeNodes,
       torsoMesh,
       name,
-      state: 'entering', // entering | waiting | happy | leaving
+      order: recipe,
+      serviceType, // 'dinein' | 'takeaway'
+      state: 'queued', // queued | waiting | happy | to_seat | sitting | waiting_seat | leaving
       targetPos: new THREE.Vector3(-0.22, 0, 1.24),
-      exitPos: new THREE.Vector3(-4.0, 0, 3.8),
+      exitPos: new THREE.Vector3(-4.2, 0, 4.0),
+      seat: null,
+      sipTimer: 0,
+      seatWaitTimer: 0,
       happyTimer: 0,
-      blinkTimer: 2.2 + Math.random() * 2.5,
+      blinkTimer: 2.0 + Math.random() * 2.5,
       blinkPhase: 0,
+      handCup: null,
     };
-    this.currentOrder = recipe;
-    this.stepIndex = 0;
 
+    this.customers.push(customer);
+    this.assignQueuePositions();
+
+    // Activate immediately if nobody is at the front
+    if (!this.currentCustomer) {
+      this.activateNextCustomer();
+    } else {
+      this.updateOrderUI();
+    }
+  }
+
+  getQueueCustomers() {
+    return this.customers.filter((c) => c.state === 'queued' || c.state === 'waiting');
+  }
+
+  assignQueuePositions() {
+    const queue = this.getQueueCustomers();
+    const spots = [
+      new THREE.Vector3(-0.22, 0, 1.24),
+      new THREE.Vector3(0.42, 0, 2.05),
+      new THREE.Vector3(1.05, 0, 2.75),
+    ];
+    queue.forEach((c, idx) => {
+      const spot = spots[Math.min(idx, spots.length - 1)];
+      c.targetPos.copy(spot);
+      if (idx === 0 && !this.currentCustomer) {
+        this.currentCustomer = c;
+        this.currentOrder = c.order;
+        this.stepIndex = 0;
+        this.prepareServingVessel(c.order);
+      }
+    });
+  }
+
+  activateNextCustomer() {
+    const queue = this.getQueueCustomers();
+    if (queue.length === 0) {
+      this.currentCustomer = null;
+      this.currentOrder = null;
+      this.stepIndex = 0;
+      this.hideServingLiquids();
+      this.updateOrderUI();
+      this.setStepPrompt('SANTAI', 'Menunggu pelanggan seterusnya...');
+      return;
+    }
+    this.assignQueuePositions();
+    const front = queue[0];
+    this.currentCustomer = front;
+    this.currentOrder = front.order;
+    this.stepIndex = 0;
+    this.prepareServingVessel(front.order);
+    this.updateOrderUI();
+  }
+
+  hideServingLiquids() {
     if (this.cupLiquidMesh) {
       this.cupLiquidMesh.visible = false;
       this.cupLiquidMesh.position.y = 0.04;
     }
+    if (this.icedLiquidMesh) {
+      this.icedLiquidMesh.visible = false;
+    }
+    if (this.icedIceGroup) {
+      this.icedIceGroup.visible = false;
+    }
+  }
 
-    this.updateOrderUI();
+  prepareServingVessel(order) {
+    this.hideServingLiquids();
+    if (!this.cupGroup || !this.icedCupGroup) return;
+    const isIced = Boolean(order && order.isIced);
+    this.cupGroup.visible = !isIced;
+    this.icedCupGroup.visible = isIced;
   }
 
   /* ============================================================================
-   *  9. GAMEPLAY LOOP & INTERACTIONS
+   *  9. STOCK, LEDGER & GAMEPLAY LOOP
    * ========================================================================== */
+  saveGame() {
+    saveState({
+      coins: this.coins,
+      ordersCompleted: this.ordersCompleted,
+      starsTotal: this.starsTotal,
+      hasExtraTable: this.hasExtraTable,
+      stock: this.stock,
+      ledger: this.ledger,
+    });
+  }
+
+  showToast(message, isInfo = false, duration = 4200) {
+    if (!this.hud.toast) return;
+    this.hud.toast.textContent = message;
+    this.hud.toast.classList.toggle('info', isInfo);
+    this.hud.toast.classList.remove('hidden');
+    clearTimeout(this.toastTimer);
+    this.toastTimer = setTimeout(() => {
+      this.hud.toast.classList.add('hidden');
+    }, duration);
+  }
+
+  getStockRatio(key) {
+    const cfg = STOCK_CONFIG[key];
+    return cfg ? Math.max(0, Math.min(1, this.stock[key] / cfg.max)) : 0;
+  }
+
+  hasLowStock() {
+    return Object.keys(STOCK_CONFIG).some((k) => this.getStockRatio(k) <= 0.1);
+  }
+
+  updateStockAlertUI() {
+    const anyLow = this.hasLowStock();
+    if (this.hud.stockDot) {
+      this.hud.stockDot.classList.toggle('hidden', !anyLow);
+    }
+    // Check newly low items and emit toast alert at <= 10%
+    for (const key of Object.keys(STOCK_CONFIG)) {
+      const pct = this.getStockRatio(key);
+      if (pct <= 0.1) {
+        if (!this.lowStockNotified.has(key)) {
+          this.lowStockNotified.add(key);
+          this.showToast(`⚠️ Stok ${STOCK_CONFIG[key].label} tinggal ${Math.round(pct * 100)}%! Sila beli stok.`);
+        }
+      } else {
+        this.lowStockNotified.delete(key);
+      }
+    }
+  }
+
+  consumeStock(key, amount) {
+    if (!STOCK_CONFIG[key]) return true;
+    if (this.stock[key] < amount) {
+      this.sfx.playSoftBump();
+      this.showToast(`❌ Stok ${STOCK_CONFIG[key].label} tidak mencukupi! Buka panel Stok untuk beli.`);
+      this.openStockModal();
+      return false;
+    }
+    this.stock[key] = Math.max(0, this.stock[key] - amount);
+    this.updateStockAlertUI();
+    this.saveGame();
+    if (!this.hud.stockModal.classList.contains('hidden')) {
+      this.renderStockModal();
+    }
+    return true;
+  }
+
+  recordLedger(label, type, amount, meta = {}) {
+    const now = new Date();
+    const hh = String(now.getHours()).padStart(2, '0');
+    const mm = String(now.getMinutes()).padStart(2, '0');
+    this.ledger.entries.unshift({
+      time: `${hh}:${mm}`,
+      label,
+      type, // 'Jualan' | 'Stok' | 'Naik Taraf' | 'Bantuan'
+      amount,
+      temp: meta.temp || null,
+      service: meta.service || null,
+    });
+    if (this.ledger.entries.length > 80) {
+      this.ledger.entries.length = 80;
+    }
+    this.saveGame();
+    if (!this.hud.ledgerModal.classList.contains('hidden')) {
+      this.renderLedgerModal();
+    }
+  }
+
+  computeLedgerTotals(entries = this.ledger.entries) {
+    let revenue = 0;
+    let expense = 0;
+    let orders = 0;
+    let hot = 0;
+    let iced = 0;
+    let dineIn = 0;
+    let takeaway = 0;
+    for (const e of entries) {
+      if (e.amount >= 0 && e.type === 'Jualan') {
+        revenue += e.amount;
+        orders += 1;
+        if (e.temp === 'iced') iced++;
+        else hot++;
+        if (e.service === 'dinein') dineIn++;
+        else takeaway++;
+      } else if (e.amount < 0) {
+        expense += Math.abs(e.amount);
+      }
+    }
+    return { revenue, expense, profit: revenue - expense, orders, hot, iced, dineIn, takeaway };
+  }
+
+  buyStock(key) {
+    const cfg = STOCK_CONFIG[key];
+    if (!cfg) return;
+    if (this.stock[key] >= cfg.max) {
+      this.showToast(`${cfg.label} sudah penuh!`, true);
+      return;
+    }
+    if (this.coins < cfg.cost) {
+      this.sfx.playSoftBump();
+      this.showToast(`Wang tidak cukup untuk beli ${cfg.label} (RM ${cfg.cost.toFixed(2)}).`);
+      return;
+    }
+    this.coins -= cfg.cost;
+    this.stock[key] = Math.min(cfg.max, this.stock[key] + cfg.refill);
+    this.sfx.playCoin();
+    this.recordLedger(`Beli ${cfg.label} (+${cfg.refill}${cfg.unit})`, 'Stok', -cfg.cost);
+    this.updateStatsUI();
+    this.updateStockAlertUI();
+    this.renderStockModal();
+    this.showToast(`✅ ${cfg.label} ditambah (+${cfg.refill}${cfg.unit}).`, true, 2600);
+  }
+
+  buyExtraTable() {
+    if (this.hasExtraTable) return;
+    if (this.coins < TABLE_UPGRADE_COST) {
+      this.sfx.playSoftBump();
+      this.showToast(`Perlukan RM ${TABLE_UPGRADE_COST.toFixed(2)} untuk tambah meja bistro.`);
+      return;
+    }
+    this.coins -= TABLE_UPGRADE_COST;
+    this.hasExtraTable = true;
+    this.buildBistroSet(-0.15, 4.18, this.tableMats.marble, this.tableMats.wood, this.tableMats.iron);
+    this.recordLedger('Meja Bistro #3 (+2 Kerusi)', 'Naik Taraf', -TABLE_UPGRADE_COST);
+    this.sfx.playBell();
+    this.updateStatsUI();
+    this.updateSeatsUI();
+    this.renderStockModal();
+    this.showToast('🪑 Meja Bistro baharu dipasang! Kapasiti kini 6 kerusi.', true, 4000);
+  }
+
+  takeEmergencyLoan() {
+    if (this.coins >= 6) return;
+    this.coins += 30;
+    this.recordLedger('Bantuan Modal Kecemasan', 'Bantuan', 30);
+    this.sfx.playCoin();
+    this.updateStatsUI();
+    this.renderStockModal();
+    this.showToast('💵 Bantuan modal RM 30.00 ditambah.', true, 3200);
+  }
+
+  closeCurrentDay() {
+    const totals = this.computeLedgerTotals();
+    this.ledger.history.unshift({
+      day: this.ledger.day,
+      ...totals,
+    });
+    if (this.ledger.history.length > 14) this.ledger.history.length = 14;
+    this.ledger.day += 1;
+    this.ledger.entries = [];
+    this.saveGame();
+    this.updateStatsUI();
+    this.renderLedgerModal();
+    this.sfx.playBell();
+    this.showToast(`📒 Hari ${this.ledger.day - 1} ditutup! Untung bersih: RM ${totals.profit.toFixed(2)}. Selamat datang Hari ${this.ledger.day}!`, true, 4500);
+  }
+
+  openStockModal() {
+    this.hud.ledgerModal.classList.add('hidden');
+    this.renderStockModal();
+    this.hud.stockModal.classList.remove('hidden');
+  }
+
+  openLedgerModal() {
+    this.hud.stockModal.classList.add('hidden');
+    this.renderLedgerModal();
+    this.hud.ledgerModal.classList.remove('hidden');
+  }
+
+  renderStockModal() {
+    this.hud.stockList.innerHTML = '';
+    for (const [key, cfg] of Object.entries(STOCK_CONFIG)) {
+      const val = Math.round(this.stock[key]);
+      const pct = Math.round(this.getStockRatio(key) * 100);
+      const isLow = pct <= 10;
+
+      const row = document.createElement('div');
+      row.className = 'stock-row' + (isLow ? ' low' : '');
+
+      const info = document.createElement('div');
+      const top = document.createElement('div');
+      top.className = 'stock-row-top';
+      top.innerHTML = `<span>${cfg.icon} ${cfg.label}${isLow ? '<span class="stock-badge-low">≤10% HAMPIR HABIS</span>' : ''}</span><span>${val}/${cfg.max}${cfg.unit} (${pct}%)</span>`;
+
+      const track = document.createElement('div');
+      track.className = 'stock-bar-track';
+      const fill = document.createElement('div');
+      fill.className = 'stock-bar-fill';
+      fill.style.width = `${pct}%`;
+      track.appendChild(fill);
+      info.append(top, track);
+
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = 'modal-action-btn';
+      btn.textContent = val >= cfg.max ? 'Penuh' : `+${cfg.refill}${cfg.unit} • RM ${cfg.cost.toFixed(2)}`;
+      btn.disabled = val >= cfg.max || this.coins < cfg.cost;
+      btn.addEventListener('click', () => this.buyStock(key));
+
+      row.append(info, btn);
+      this.hud.stockList.appendChild(row);
+    }
+
+    const totalSeats = this.seats.length;
+    this.hud.upgradeSeatDesc.textContent = this.hasExtraTable
+      ? `Semua meja dipasang (${totalSeats} kerusi / 3 meja).`
+      : `Kapasiti semasa: ${totalSeats} kerusi (2 meja).`;
+    this.hud.buyTableBtn.disabled = this.hasExtraTable || this.coins < TABLE_UPGRADE_COST;
+    this.hud.buyTableBtn.textContent = this.hasExtraTable ? 'Sudah Dipasang' : `Beli • RM ${TABLE_UPGRADE_COST.toFixed(2)}`;
+
+    const canAffordAny = this.coins >= 6;
+    this.hud.emergencyBox.classList.toggle('hidden', canAffordAny);
+  }
+
+  renderLedgerModal() {
+    const totals = this.computeLedgerTotals();
+    this.hud.ledgerDayLabel.textContent = `Hari ${this.ledger.day} • Rekod jualan & perbelanjaan stok`;
+    this.hud.ledgerRevenue.textContent = `RM ${totals.revenue.toFixed(2)}`;
+    this.hud.ledgerExpense.textContent = `RM ${totals.expense.toFixed(2)}`;
+    this.hud.ledgerProfit.textContent = `${totals.profit >= 0 ? '' : '-'}RM ${Math.abs(totals.profit).toFixed(2)}`;
+    this.hud.ledgerProfit.className = 'kpi-value ' + (totals.profit >= 0 ? 'positive' : 'negative');
+    this.hud.ledgerBreakdown.innerHTML = `${totals.hot} Panas • ${totals.iced} Ais<br/>${totals.dineIn} Dine-In • ${totals.takeaway} Bungkus`;
+
+    this.hud.ledgerTbody.innerHTML = '';
+    if (this.ledger.entries.length === 0) {
+      const tr = document.createElement('tr');
+      tr.innerHTML = `<td colspan="4" style="text-align:center;color:rgba(248,239,228,0.55);padding:14px;">Belum ada transaksi untuk Hari ${this.ledger.day}.</td>`;
+      this.hud.ledgerTbody.appendChild(tr);
+    } else {
+      for (const e of this.ledger.entries) {
+        const tr = document.createElement('tr');
+        const cls = e.amount >= 0 ? 'pos' : 'neg';
+        const sign = e.amount >= 0 ? '+' : '-';
+        tr.innerHTML = `<td>${e.time}</td><td>${e.label}</td><td>${e.type}</td><td class="num ${cls}">${sign}RM ${Math.abs(e.amount).toFixed(2)}</td>`;
+        this.hud.ledgerTbody.appendChild(tr);
+      }
+    }
+
+    if (this.ledger.history.length > 0) {
+      this.hud.ledgerHistoryWrap.classList.remove('hidden');
+      this.hud.ledgerHistoryList.innerHTML = '';
+      for (const h of this.ledger.history) {
+        const div = document.createElement('div');
+        div.className = 'history-item';
+        div.innerHTML = `<span><strong>Hari ${h.day}</strong> (${h.orders} cawan: ${h.dineIn} Dine-In / ${h.takeaway} Bungkus)</span><span style="font-family:var(--font-mono);color:${h.profit >= 0 ? 'var(--success)' : 'var(--danger)'}">RM ${h.profit.toFixed(2)}</span>`;
+        this.hud.ledgerHistoryList.appendChild(div);
+      }
+    } else {
+      this.hud.ledgerHistoryWrap.classList.add('hidden');
+    }
+  }
+
   getCurrentStepKey() {
     if (!this.currentCustomer || !this.currentOrder) return null;
     if (this.currentCustomer.state !== 'waiting') return null;
@@ -2558,36 +3191,59 @@ class CozyCafeApp {
       return;
     }
 
+    const order = this.currentOrder;
     if (key === 'grind') {
-      this.sfx.playGrind(1.65);
-      this.grinderShake = 1.65;
-      this.startAction('grind', 1.65, 'Mengisar biji kopi...', () => {
+      if (!this.consumeStock('beans', order.cost.beans || 20)) return;
+      this.sfx.playGrind(1.5);
+      this.grinderShake = 1.5;
+      this.startAction('grind', 1.5, 'Mengisar biji kopi...', () => {
         this.advanceStep();
       });
     } else if (key === 'brew') {
-      this.sfx.playBrew(2.1);
+      if (!this.consumeStock('water', order.cost.water || 60)) return;
+      this.sfx.playBrew(1.85);
       if (this.brewStreamMesh) this.brewStreamMesh.visible = true;
-      if (this.cupLiquidMesh) {
+      if (order.isIced && this.icedLiquidMesh) {
+        this.icedLiquidMesh.visible = true;
+        this.icedLiquidMat.color.setHex(order.needsMilk ? 0x5c3018 : order.liquidColor);
+      } else if (this.cupLiquidMesh) {
         this.cupLiquidMesh.visible = true;
         this.cupLiquidMat.map = createLatteArtTexture(
-          this.currentOrder.needsMilk ? 'espresso' : this.currentOrder.foamStyle
+          order.needsMilk ? 'espresso' : order.foamStyle
         );
         this.cupLiquidMat.color.setHex(0xffffff);
         this.cupLiquidMat.needsUpdate = true;
       }
-      this.startAction('brew', 2.1, 'Mengekstrak espreso panas...', () => {
+      this.startAction('brew', 1.85, 'Mengekstrak kopi (air mineral)...', () => {
         if (this.brewStreamMesh) this.brewStreamMesh.visible = false;
         this.advanceStep();
       });
     } else if (key === 'steam') {
-      this.sfx.playSteam(1.7);
-      this.pitcherTilt = 1.7;
-      this.startAction('steam', 1.7, 'Memanaskan & menggebukan susu...', () => {
-        if (this.cupLiquidMesh) {
-          this.cupLiquidMat.map = createLatteArtTexture(this.currentOrder.foamStyle);
+      if (!this.consumeStock('milk', order.cost.milk || 150)) return;
+      this.sfx.playSteam(1.45);
+      this.pitcherTilt = 1.45;
+      this.startAction('steam', 1.45, order.isIced ? 'Menuang susu sejuk...' : 'Menstim susu segar...', () => {
+        if (order.isIced && this.icedLiquidMat) {
+          this.icedLiquidMat.color.setHex(order.liquidColor);
+        } else if (this.cupLiquidMesh) {
+          this.cupLiquidMat.map = createLatteArtTexture(order.foamStyle);
           this.cupLiquidMat.needsUpdate = true;
           this.cupLiquidMesh.position.y = 0.128;
         }
+        this.advanceStep();
+      });
+    } else if (key === 'syrup') {
+      if (!this.consumeStock('vanilla', order.cost.vanilla || 30)) return;
+      this.sfx.playClick(740);
+      this.syrupPump = 0.9;
+      this.startAction('syrup', 0.9, 'Mengepam sirap vanilla...', () => {
+        this.advanceStep();
+      });
+    } else if (key === 'ice') {
+      this.sfx.playClick(980);
+      this.iceBounce = 0.9;
+      this.startAction('ice', 0.9, 'Menambah kiub ais sejuk...', () => {
+        if (this.icedIceGroup) this.icedIceGroup.visible = true;
         this.advanceStep();
       });
     } else if (key === 'serve') {
@@ -2613,33 +3269,76 @@ class CozyCafeApp {
     this.updateOrderUI();
   }
 
-  deliverOrder() {
-    if (!this.currentCustomer || !this.currentOrder) return;
-    const price = this.currentOrder.price;
-    const starsEarned = 5.0;
+  createMiniCup(isIced = false) {
+    const g = new THREE.Group();
+    const mat = new THREE.MeshStandardMaterial({
+      color: isIced ? 0xe7f5ff : 0xfaf2e6,
+      transparent: isIced,
+      opacity: isIced ? 0.65 : 1,
+      roughness: 0.25,
+    });
+    const cup = new THREE.Mesh(new THREE.CylinderGeometry(0.052, 0.04, isIced ? 0.14 : 0.095, 8), mat);
+    cup.position.y = isIced ? 0.07 : 0.048;
+    g.add(cup);
+    if (isIced) {
+      const straw = new THREE.Mesh(
+        new THREE.CylinderGeometry(0.005, 0.005, 0.19, 5),
+        new THREE.MeshStandardMaterial({ color: 0xd99b52 })
+      );
+      straw.position.set(0.012, 0.11, 0);
+      straw.rotation.z = -0.15;
+      g.add(straw);
+    }
+    return g;
+  }
 
+  deliverOrder() {
+    const c = this.currentCustomer;
+    const order = this.currentOrder;
+    if (!c || !order) return;
+
+    const price = order.price;
     this.coins += price;
     this.ordersCompleted += 1;
-    this.starsTotal += starsEarned;
-    saveState({
-      coins: this.coins,
-      ordersCompleted: this.ordersCompleted,
-      starsTotal: this.starsTotal,
-    });
+    this.starsTotal += 5.0;
+
+    const tagText = `${order.name} (${c.serviceType === 'dinein' ? 'Dine-In' : 'Bungkus'})`;
+    this.recordLedger(tagText, 'Jualan', price, { temp: order.temp, service: c.serviceType });
     this.updateStatsUI();
 
     this.sfx.playBell();
     this.sfx.playCoin();
 
-    const popupAnchor = this.currentCustomer.group.position.clone().add(new THREE.Vector3(0, 1.95, 0));
-    this.spawnWorldPopup(popupAnchor, `+RM ${price.toFixed(2)}  ⭐`);
+    const popupAnchor = c.group.position.clone().add(new THREE.Vector3(0, 1.95, 0));
+    this.spawnWorldPopup(popupAnchor, `+RM ${price.toFixed(2)}  ${order.isIced ? '🧊' : '🔥'}`);
 
-    if (this.cupLiquidMesh) this.cupLiquidMesh.visible = false;
-    this.currentCustomer.state = 'happy';
-    this.currentCustomer.happyTimer = 1.65;
+    this.hideServingLiquids();
+    this.prepareServingVessel(null);
+
+    // Attach small cup to customer hand when takeaway
+    if (c.serviceType === 'takeaway') {
+      const handCup = this.createMiniCup(order.isIced);
+      handCup.position.set(0, -0.26, -0.05);
+      c.armL.elbow.add(handCup);
+      c.handCup = handCup;
+    }
+
+    c.state = 'happy';
+    c.happyTimer = 1.25;
     this.hud.orderCard.classList.add('hidden');
     this.hud.bubble.classList.add('hidden');
-    this.setStepPrompt('SYABAS!', `${this.currentCustomer.name} sangat suka ${this.currentOrder.name} anda!`);
+    this.setStepPrompt(
+      'SYABAS!',
+      c.serviceType === 'dinein'
+        ? `${c.name} menuju ke kerusi untuk menikmati ${order.name}.`
+        : `${c.name} gembira membawa pulang ${order.name}!`
+    );
+
+    // Advance next waiting customer right away
+    this.currentCustomer = null;
+    this.currentOrder = null;
+    this.stepIndex = 0;
+    setTimeout(() => this.activateNextCustomer(), 350);
   }
 
   spawnWorldPopup(worldPos, text) {
@@ -2656,10 +3355,18 @@ class CozyCafeApp {
   }
 
   updateStatsUI() {
+    if (this.hud.day) this.hud.day.textContent = `Hari ${this.ledger.day}`;
     this.hud.coins.textContent = `RM ${this.coins.toFixed(2)}`;
     this.hud.orders.textContent = String(this.ordersCompleted);
     const avg = this.ordersCompleted > 0 ? (this.starsTotal / this.ordersCompleted).toFixed(1) : '0.0';
     this.hud.stars.textContent = avg;
+  }
+
+  updateSeatsUI() {
+    const used = this.seats.filter((s) => s.occupiedBy).length;
+    const total = this.seats.length;
+    if (this.hud.seats) this.hud.seats.textContent = `${used}/${total}`;
+    if (this.hud.seatsWrap) this.hud.seatsWrap.classList.toggle('warn', used >= total && total > 0);
   }
 
   setStepPrompt(badge, text) {
@@ -2675,11 +3382,27 @@ class CozyCafeApp {
     }
 
     const order = this.currentOrder;
+    const c = this.currentCustomer;
+    const waitingMore = Math.max(0, this.getQueueCustomers().length - 1);
+
     this.hud.orderCard.classList.remove('hidden');
     this.hud.orderPrice.textContent = `RM ${order.price.toFixed(2)}`;
     this.hud.orderIcon.textContent = order.icon;
     this.hud.orderName.textContent = order.name;
-    this.hud.orderCustomer.textContent = `Pelanggan: ${this.currentCustomer.name}`;
+    this.hud.orderCustomer.textContent = `Pelanggan: ${c.name}`;
+
+    this.hud.orderTempTag.textContent = order.isIced ? '🧊 AIS' : '🔥 PANAS';
+    this.hud.orderTempTag.className = 'mini-tag ' + (order.isIced ? 'iced' : 'hot');
+
+    this.hud.orderServiceTag.textContent = c.serviceType === 'dinein' ? '🪑 DINE-IN' : '🛍️ BUNGKUS';
+    this.hud.orderServiceTag.className = 'mini-tag ' + (c.serviceType === 'dinein' ? 'dinein' : 'takeaway');
+
+    if (waitingMore > 0) {
+      this.hud.orderQueueTag.textContent = `+${waitingMore} beratur`;
+      this.hud.orderQueueTag.classList.remove('hidden');
+    } else {
+      this.hud.orderQueueTag.classList.add('hidden');
+    }
 
     this.hud.orderChecklist.innerHTML = '';
     order.steps.forEach((sKey, idx) => {
@@ -2697,6 +3420,10 @@ class CozyCafeApp {
     });
 
     this.hud.bubble.classList.remove('hidden');
+    this.hud.bubbleTempTag.textContent = order.isIced ? 'AIS' : 'PANAS';
+    this.hud.bubbleTempTag.className = 'mini-tag ' + (order.isIced ? 'iced' : 'hot');
+    this.hud.bubbleServiceTag.textContent = c.serviceType === 'dinein' ? 'DINE-IN' : 'BUNGKUS';
+    this.hud.bubbleServiceTag.className = 'mini-tag ' + (c.serviceType === 'dinein' ? 'dinein' : 'takeaway');
     this.hud.bubbleIcon.textContent = order.icon;
     this.hud.bubbleName.textContent = order.name;
     this.hud.bubbleSteps.innerHTML = '';
@@ -2750,6 +3477,28 @@ class CozyCafeApp {
       if (!muted) this.sfx.playClick(500);
     });
 
+    // Modals: Stock & Ledger
+    this.hud.stockBtn.addEventListener('click', () => {
+      this.sfx.playClick(480);
+      this.openStockModal();
+    });
+    this.hud.stockClose.addEventListener('click', () => this.hud.stockModal.classList.add('hidden'));
+    this.hud.stockModal.addEventListener('click', (e) => {
+      if (e.target === this.hud.stockModal) this.hud.stockModal.classList.add('hidden');
+    });
+    this.hud.buyTableBtn.addEventListener('click', () => this.buyExtraTable());
+    this.hud.emergencyBtn.addEventListener('click', () => this.takeEmergencyLoan());
+
+    this.hud.ledgerBtn.addEventListener('click', () => {
+      this.sfx.playClick(480);
+      this.openLedgerModal();
+    });
+    this.hud.ledgerClose.addEventListener('click', () => this.hud.ledgerModal.classList.add('hidden'));
+    this.hud.ledgerModal.addEventListener('click', (e) => {
+      if (e.target === this.hud.ledgerModal) this.hud.ledgerModal.classList.add('hidden');
+    });
+    this.hud.newDayBtn.addEventListener('click', () => this.closeCurrentDay());
+
     document.querySelectorAll('.cam-btn').forEach((btn) => {
       btn.addEventListener('click', () => {
         const key = btn.dataset.cam;
@@ -2771,7 +3520,7 @@ class CozyCafeApp {
     const hits = this.raycaster.intersectObjects(this.interactables, false);
     if (!hits.length) return null;
     for (const h of hits) {
-      if (h.object.visible && h.object.userData.interactKey) {
+      if (h.object.visible && h.object.parent?.visible !== false && h.object.userData.interactKey) {
         return h.object;
       }
     }
@@ -2803,7 +3552,6 @@ class CozyCafeApp {
     }
     this.controls.update();
 
-    // Clamp camera safely inside the cafe walls so it never clips outside
     this.camera.position.x = THREE.MathUtils.clamp(this.camera.position.x, -4.9, 4.9);
     this.camera.position.y = THREE.MathUtils.clamp(this.camera.position.y, 0.9, 4.3);
     this.camera.position.z = THREE.MathUtils.clamp(this.camera.position.z, -2.95, 4.95);
@@ -2814,14 +3562,14 @@ class CozyCafeApp {
       this.hud.actionFill.style.width = `${Math.round(pct * 100)}%`;
       this.hud.actionLabel.textContent = `${Math.round(pct * 100)}%`;
 
-      if (this.busyAction.key === 'brew' && this.cupLiquidMesh) {
+      if (this.busyAction.key === 'brew' && this.cupLiquidMesh && this.currentOrder && !this.currentOrder.isIced) {
         this.cupLiquidMesh.position.y = 0.045 + pct * 0.075;
         if (this.brewStreamMesh && Math.random() < 0.22) {
           this.brewStreamMesh.getWorldPosition(this._tmpVec);
           this.emitSteam(this._tmpVec, 1, 0.12, 0.4);
         }
       }
-      if (this.busyAction.key === 'steam' && Math.random() < 0.28) {
+      if (this.busyAction.key === 'steam' && this.currentOrder && !this.currentOrder.isIced && Math.random() < 0.28) {
         this._tmpVec.copy(this.pitcherBasePos).setY(this.counterTopY + 0.25);
         this.emitSteam(this._tmpVec, 1, 0.15, 0.48);
       }
@@ -2834,7 +3582,6 @@ class CozyCafeApp {
       }
     }
 
-    // Grinder shake during grind
     if (this.grinderShake > 0) {
       this.grinderShake -= dt;
       this.grinderGroup.position.x = this.grinderBasePos.x + Math.sin(this.elapsed * 58) * 0.008;
@@ -2843,7 +3590,6 @@ class CozyCafeApp {
       this.grinderGroup.position.copy(this.grinderBasePos);
     }
 
-    // Milk pitcher tilt during steam
     if (this.pitcherTilt > 0) {
       this.pitcherTilt -= dt;
       this.pitcherGroup.rotation.z = Math.sin(this.elapsed * 8) * 0.14;
@@ -2853,8 +3599,22 @@ class CozyCafeApp {
       this.pitcherGroup.position.y += (this.counterTopY - this.pitcherGroup.position.y) * 0.15;
     }
 
-    // Ambient steam from brewed coffee cup
-    if (this.cupLiquidMesh && this.cupLiquidMesh.visible && Math.random() < 0.055) {
+    if (this.syrupPump > 0) {
+      this.syrupPump -= dt;
+      this.syrupGroup.position.y = this.counterTopY + Math.abs(Math.sin(this.elapsed * 14)) * 0.028;
+    } else {
+      this.syrupGroup.position.y = this.counterTopY;
+    }
+
+    if (this.iceBounce > 0) {
+      this.iceBounce -= dt;
+      this.iceGroup.position.y = this.counterTopY + Math.abs(Math.sin(this.elapsed * 12)) * 0.025;
+    } else {
+      this.iceGroup.position.y = this.counterTopY;
+    }
+
+    // Gentle steam only for HOT cups
+    if (this.cupGroup.visible && this.cupLiquidMesh && this.cupLiquidMesh.visible && Math.random() < 0.055) {
       this._tmpVec.copy(this.cupBasePos).setY(this.counterTopY + 0.17);
       this.emitSteam(this._tmpVec, 1, 0.11, 0.24);
     }
@@ -2884,7 +3644,7 @@ class CozyCafeApp {
       l.intensity = 1.95 + Math.sin(this.elapsed * 1.6 + i * 1.4) * 0.08;
     });
 
-    this.updateCustomer(dt);
+    this.updateCustomers(dt);
     this.updateGuideRing();
     this.updateHover();
     this.updateCustomerBubblePos();
@@ -2892,97 +3652,174 @@ class CozyCafeApp {
     this.renderer.render(this.scene, this.camera);
   }
 
-  updateCustomer(dt) {
-    if (!this.currentCustomer) {
+  updateCustomers(dt) {
+    // Random customer arrival timer
+    const queueCount = this.getQueueCustomers().length;
+    if (queueCount < this.maxQueue) {
       this.nextCustomerTimer -= dt;
       if (this.nextCustomerTimer <= 0) {
         this.spawnCustomer();
+        // Random arrival between 5.5s and 10.5s
+        this.nextCustomerTimer = 5.5 + Math.random() * 5.0;
       }
-      return;
     }
 
-    const c = this.currentCustomer;
-
-    // Natural eye blinking
-    c.blinkTimer -= dt;
-    if (c.blinkTimer <= 0 && c.blinkPhase <= 0) {
-      c.blinkPhase = 0.16;
-      c.blinkTimer = 2.6 + Math.random() * 2.8;
-    }
-    let eyeScaleY = 1;
-    if (c.blinkPhase > 0) {
-      c.blinkPhase = Math.max(0, c.blinkPhase - dt);
-      eyeScaleY = c.blinkPhase > 0.08 ? 0.15 : 0.6;
-    }
-    for (const e of c.eyeNodes) {
-      e.scale.y = eyeScaleY;
-    }
-
-    const applyWalkCycle = () => {
+    const applyWalkCycle = (c) => {
       const swing = Math.sin(this.elapsed * 7.2);
       c.legL.rotation.x = swing * 0.42;
       c.legR.rotation.x = -swing * 0.42;
       c.armL.shoulder.rotation.x = -swing * 0.28;
       c.armR.shoulder.rotation.x = swing * 0.28;
-      c.armL.shoulder.rotation.z = -0.08;
-      c.armR.shoulder.rotation.z = 0.08;
+      c.armL.shoulder.rotation.z = -0.06;
+      c.armR.shoulder.rotation.z = 0.06;
       c.armL.elbow.rotation.x = -0.25;
       c.armR.elbow.rotation.x = -0.25;
-      c.group.position.y = Math.abs(swing) * 0.032;
+      c.group.position.y = Math.abs(swing) * 0.03;
     };
 
-    if (c.state === 'entering') {
-      c.group.position.lerp(c.targetPos, dt * 1.8);
-      applyWalkCycle();
-      c.group.rotation.y = THREE.MathUtils.lerp(c.group.rotation.y, 0.06, dt * 3);
-      if (c.group.position.distanceTo(c.targetPos) < 0.09) {
-        c.group.position.copy(c.targetPos);
-        c.group.position.y = 0;
-        c.legL.rotation.x = 0;
-        c.legR.rotation.x = 0;
-        c.state = 'waiting';
-        this.sfx.playBell();
-        this.updateOrderUI();
+    const removeList = [];
+
+    for (const c of this.customers) {
+      // Natural eye blinking
+      c.blinkTimer -= dt;
+      if (c.blinkTimer <= 0 && c.blinkPhase <= 0) {
+        c.blinkPhase = 0.16;
+        c.blinkTimer = 2.6 + Math.random() * 2.8;
       }
-    } else if (c.state === 'waiting') {
-      const breath = Math.sin(this.elapsed * 2.1);
-      c.group.position.y = 0;
-      c.torsoMesh.scale.y = 1.0 + breath * 0.014;
-      c.headGroup.rotation.y = Math.sin(this.elapsed * 0.85) * 0.1;
-      c.headGroup.rotation.z = Math.sin(this.elapsed * 0.55) * 0.03;
-      c.armL.shoulder.rotation.x = THREE.MathUtils.lerp(c.armL.shoulder.rotation.x, -0.1, dt * 5);
-      c.armR.shoulder.rotation.x = THREE.MathUtils.lerp(c.armR.shoulder.rotation.x, -0.1, dt * 5);
-      c.armL.shoulder.rotation.z = THREE.MathUtils.lerp(c.armL.shoulder.rotation.z, -0.09, dt * 5);
-      c.armR.shoulder.rotation.z = THREE.MathUtils.lerp(c.armR.shoulder.rotation.z, 0.09, dt * 5);
-      c.armL.elbow.rotation.x = -0.34;
-      c.armR.elbow.rotation.x = -0.34;
-    } else if (c.state === 'happy') {
-      c.happyTimer -= dt;
-      c.group.position.y = Math.abs(Math.sin(this.elapsed * 7.5)) * 0.055;
-      c.headGroup.rotation.z = Math.sin(this.elapsed * 6) * 0.06;
-      // Raise right arm outward & upward cleanly from shoulder and wave elbow
-      c.armR.shoulder.rotation.z = THREE.MathUtils.lerp(c.armR.shoulder.rotation.z, 2.35, dt * 9);
-      c.armR.shoulder.rotation.x = THREE.MathUtils.lerp(c.armR.shoulder.rotation.x, -0.22, dt * 9);
-      c.armR.elbow.rotation.z = 0.28 + Math.sin(this.elapsed * 12) * 0.28;
-      if (c.happyTimer <= 0) {
-        c.armR.shoulder.rotation.z = 0.08;
-        c.armR.shoulder.rotation.x = 0;
-        c.armR.elbow.rotation.z = 0;
-        c.headGroup.rotation.z = 0;
-        c.state = 'leaving';
+      let eyeScaleY = 1;
+      if (c.blinkPhase > 0) {
+        c.blinkPhase = Math.max(0, c.blinkPhase - dt);
+        eyeScaleY = c.blinkPhase > 0.08 ? 0.15 : 0.6;
       }
-    } else if (c.state === 'leaving') {
-      c.group.position.lerp(c.exitPos, dt * 1.55);
-      applyWalkCycle();
-      c.group.rotation.y = THREE.MathUtils.lerp(c.group.rotation.y, 2.2, dt * 3);
-      if (c.group.position.distanceTo(c.exitPos) < 0.25) {
+      for (const e of c.eyeNodes) e.scale.y = eyeScaleY;
+
+      if (c.state === 'queued' || c.state === 'waiting') {
+        const dist = c.group.position.distanceTo(c.targetPos);
+        if (dist > 0.08) {
+          c.group.position.lerp(c.targetPos, dt * 1.85);
+          applyWalkCycle(c);
+          c.group.rotation.y = THREE.MathUtils.lerp(c.group.rotation.y, 0.06, dt * 3);
+        } else {
+          c.group.position.copy(c.targetPos);
+          c.group.position.y = 0;
+          c.legL.rotation.x = 0;
+          c.legR.rotation.x = 0;
+          if (c === this.currentCustomer && c.state !== 'waiting') {
+            c.state = 'waiting';
+            this.sfx.playBell();
+            this.updateOrderUI();
+          }
+          const breath = Math.sin(this.elapsed * 2.1);
+          c.torsoMesh.scale.y = 1.0 + breath * 0.014;
+          c.headGroup.rotation.y = Math.sin(this.elapsed * 0.85) * 0.1;
+          c.armL.shoulder.rotation.x = -0.1;
+          c.armR.shoulder.rotation.x = -0.1;
+          c.armL.elbow.rotation.x = -0.34;
+          c.armR.elbow.rotation.x = -0.34;
+        }
+      } else if (c.state === 'happy') {
+        c.happyTimer -= dt;
+        c.group.position.y = Math.abs(Math.sin(this.elapsed * 7.5)) * 0.05;
+        c.armR.shoulder.rotation.z = THREE.MathUtils.lerp(c.armR.shoulder.rotation.z, 2.35, dt * 9);
+        c.armR.shoulder.rotation.x = THREE.MathUtils.lerp(c.armR.shoulder.rotation.x, -0.22, dt * 9);
+        c.armR.elbow.rotation.z = 0.28 + Math.sin(this.elapsed * 12) * 0.28;
+        if (c.happyTimer <= 0) {
+          c.armR.shoulder.rotation.z = 0.06;
+          c.armR.shoulder.rotation.x = 0;
+          c.armR.elbow.rotation.z = 0;
+          if (c.serviceType === 'dinein') {
+            const freeSeat = this.seats.find((s) => !s.occupiedBy);
+            if (freeSeat) {
+              freeSeat.occupiedBy = c;
+              c.seat = freeSeat;
+              c.state = 'to_seat';
+              this.updateSeatsUI();
+            } else {
+              c.state = 'waiting_seat';
+              c.seatWaitTimer = 26;
+              this.showToast('🪑 Semua kerusi penuh! Tambah meja di panel Stok atau tunggu pelanggan selesai.');
+            }
+          } else {
+            c.state = 'leaving';
+          }
+        }
+      } else if (c.state === 'waiting_seat') {
+        const freeSeat = this.seats.find((s) => !s.occupiedBy);
+        if (freeSeat) {
+          freeSeat.occupiedBy = c;
+          c.seat = freeSeat;
+          c.state = 'to_seat';
+          this.updateSeatsUI();
+        } else {
+          // Wait near aisle
+          const waitSpot = new THREE.Vector3(-0.3, 0, 2.35);
+          c.group.position.lerp(waitSpot, dt * 1.4);
+          c.seatWaitTimer -= dt;
+          if (c.seatWaitTimer <= 0) {
+            this.showToast(`😔 ${c.name} pulang kerana tiada kerusi kosong.`);
+            c.state = 'leaving';
+          }
+        }
+      } else if (c.state === 'to_seat' && c.seat) {
+        c.group.position.lerp(c.seat.pos, dt * 1.5);
+        applyWalkCycle(c);
+        const dirAngle = Math.atan2(-(c.seat.pos.x - c.group.position.x), -(c.seat.pos.z - c.group.position.z));
+        c.group.rotation.y = THREE.MathUtils.lerp(c.group.rotation.y, dirAngle, dt * 4);
+        if (c.group.position.distanceTo(c.seat.pos) < 0.14) {
+          c.group.position.copy(c.seat.pos);
+          c.group.position.y = -0.36; // Seated hip height
+          c.group.rotation.y = c.seat.rotY;
+          c.legL.rotation.x = 1.38;
+          c.legR.rotation.x = 1.38;
+          c.armL.shoulder.rotation.x = -0.5;
+          c.armR.shoulder.rotation.x = -0.5;
+          c.armL.elbow.rotation.x = -0.65;
+          c.armR.elbow.rotation.x = -0.65;
+          // Place customer's cup on table
+          const tableCup = this.createMiniCup(c.order.isIced);
+          tableCup.position.copy(c.seat.tableCupPos);
+          this.scene.add(tableCup);
+          c.seat.tableCupMesh = tableCup;
+          c.sipTimer = 14 + Math.random() * 10;
+          c.state = 'sitting';
+        }
+      } else if (c.state === 'sitting') {
+        c.sipTimer -= dt;
+        const sip = Math.sin(this.elapsed * 0.9);
+        c.headGroup.rotation.x = sip > 0.85 ? -0.18 : 0;
+        c.armR.shoulder.rotation.x = sip > 0.85 ? -0.95 : -0.5;
+        if (c.sipTimer <= 0) {
+          c.headGroup.rotation.x = 0;
+          c.group.position.y = 0;
+          c.legL.rotation.x = 0;
+          c.legR.rotation.x = 0;
+          if (c.seat) {
+            if (c.seat.tableCupMesh) {
+              this.scene.remove(c.seat.tableCupMesh);
+              c.seat.tableCupMesh = null;
+            }
+            c.seat.occupiedBy = null;
+            c.seat = null;
+            this.updateSeatsUI();
+          }
+          c.state = 'leaving';
+        }
+      } else if (c.state === 'leaving') {
+        c.group.position.lerp(c.exitPos, dt * 1.5);
+        applyWalkCycle(c);
+        c.group.rotation.y = THREE.MathUtils.lerp(c.group.rotation.y, 1.9, dt * 3);
+        if (c.group.position.distanceTo(c.exitPos) < 0.28) {
+          removeList.push(c);
+        }
+      }
+    }
+
+    if (removeList.length > 0) {
+      for (const c of removeList) {
         this.interactables = this.interactables.filter((m) => m.userData.ownerCustomer !== c.group);
         this.scene.remove(c.group);
-        this.currentCustomer = null;
-        this.currentOrder = null;
-        this.nextCustomerTimer = 1.4;
-        this.setStepPrompt('SANTAI', 'Menunggu pelanggan seterusnya...');
       }
+      this.customers = this.customers.filter((c) => !removeList.includes(c));
     }
   }
 
@@ -2996,6 +3833,8 @@ class CozyCafeApp {
       grind: new THREE.Vector3(this.grinderBasePos.x, this.counterTopY + 0.025, this.grinderBasePos.z),
       brew: new THREE.Vector3(this.espressoGroup.position.x, this.counterTopY + 0.025, this.espressoGroup.position.z - 0.04),
       steam: new THREE.Vector3(this.pitcherBasePos.x, this.counterTopY + 0.025, this.pitcherBasePos.z),
+      syrup: new THREE.Vector3(this.syrupBasePos.x, this.counterTopY + 0.025, this.syrupBasePos.z),
+      ice: new THREE.Vector3(this.iceBasePos.x, this.counterTopY + 0.025, this.iceBasePos.z),
       serve: new THREE.Vector3(this.cupBasePos.x, this.counterTopY + 0.025, this.cupBasePos.z),
     };
     const pos = map[key];
@@ -3029,7 +3868,7 @@ class CozyCafeApp {
       this.hud.bubble.classList.add('hidden');
       return;
     }
-    const anchor = this.currentCustomer.group.position.clone().add(new THREE.Vector3(0, 1.95, 0));
+    const anchor = this.currentCustomer.group.position.clone().add(new THREE.Vector3(0, 1.88, 0));
     anchor.project(this.camera);
     if (anchor.z > 1) {
       this.hud.bubble.classList.add('hidden');

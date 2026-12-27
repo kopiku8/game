@@ -43,6 +43,10 @@
   <!-- 3D-tracked floating overlays (order bubble, tooltips, coin pops) -->
   <div id="world-overlay" class="world-overlay" aria-hidden="true">
     <div id="customer-bubble" class="customer-bubble hidden">
+      <div class="bubble-tags">
+        <span id="bubble-temp-tag" class="mini-tag hot">PANAS</span>
+        <span id="bubble-service-tag" class="mini-tag dinein">DINE-IN</span>
+      </div>
       <div class="bubble-header">
         <span id="bubble-drink-icon" class="bubble-icon">☕</span>
         <span id="bubble-drink-name" class="bubble-name">Latte</span>
@@ -60,15 +64,15 @@
         <span class="brand-icon" aria-hidden="true">☕</span>
         <div class="brand-text">
           <span class="brand-name">Kopi Santai</span>
-          <span class="brand-tag">Kafe 3D</span>
+          <span id="stat-day" class="brand-tag">Hari 1</span>
         </div>
       </div>
       <div class="stats-divider"></div>
-      <div class="stat-item" title="Jumlah jualan kafe">
+      <div class="stat-item" title="Modal &amp; hasil jualan kafe">
         <span class="stat-icon" aria-hidden="true">💵</span>
         <div class="stat-info">
           <span class="stat-label">Wang</span>
-          <span id="stat-coins" class="stat-value">RM 0.00</span>
+          <span id="stat-coins" class="stat-value">RM 60.00</span>
         </div>
       </div>
       <div class="stat-item" title="Pesanan berjaya disiapkan">
@@ -85,9 +89,26 @@
           <span id="stat-stars" class="stat-value">0.0</span>
         </div>
       </div>
+      <div class="stats-divider hide-mobile"></div>
+      <div id="stat-seats-wrap" class="stat-item hide-mobile" title="Kerusi diduduki pelanggan Dine-In">
+        <span class="stat-icon" aria-hidden="true">🪑</span>
+        <div class="stat-info">
+          <span class="stat-label">Kerusi</span>
+          <span id="stat-seats" class="stat-value">0/4</span>
+        </div>
+      </div>
     </div>
 
     <div class="top-right-controls">
+      <button id="btn-stock-open" class="glass-btn icon-btn" type="button" title="Semak &amp; beli stok bahan kafe" aria-label="Buka pengurusan stok">
+        <span aria-hidden="true">🧺</span>
+        <span class="btn-label">Stok</span>
+        <span id="stock-alert-dot" class="alert-dot hidden" aria-hidden="true"></span>
+      </button>
+      <button id="btn-ledger-open" class="glass-btn icon-btn" type="button" title="Lihat ledger jualan harian" aria-label="Buka ledger jualan harian">
+        <span aria-hidden="true">📒</span>
+        <span class="btn-label">Ledger</span>
+      </button>
       <button id="btn-sfx-toggle" class="glass-btn icon-btn" type="button" title="Tutup / Buka Kesan Bunyi (SFX)" aria-label="Tutup atau buka kesan bunyi">
         <span id="sfx-icon" aria-hidden="true">🔊</span>
         <span class="btn-label">SFX</span>
@@ -107,11 +128,16 @@
     </div>
   </section>
 
-  <!-- Active Order Card (Left Side) -->
+  <!-- Active Order Card (Lower-Left) -->
   <aside id="order-card" class="glass-panel order-card hidden" aria-label="Pesanan pelanggan semasa">
     <div class="order-card-head">
       <span class="order-eyebrow">Pesanan Semasa</span>
       <span id="order-price" class="order-price">RM 10.00</span>
+    </div>
+    <div class="order-tags-row">
+      <span id="order-temp-tag" class="mini-tag hot">🔥 PANAS</span>
+      <span id="order-service-tag" class="mini-tag dinein">🪑 DINE-IN</span>
+      <span id="order-queue-tag" class="mini-tag queue hidden">+0 beratur</span>
     </div>
     <div class="order-drink-row">
       <span id="order-icon" class="order-icon" aria-hidden="true">☕</span>
@@ -122,6 +148,91 @@
     </div>
     <ol id="order-checklist" class="order-checklist"></ol>
   </aside>
+
+  <!-- Low Stock / Event Toast -->
+  <div id="game-toast" class="game-toast hidden" role="alert"></div>
+
+  <!-- Modal: Stock Management & Seating Upgrade -->
+  <div id="stock-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="stock-modal-title">
+    <div class="glass-panel modal-card">
+      <div class="modal-head">
+        <div>
+          <h2 id="stock-modal-title" class="modal-title">Stok Bahan &amp; Kedai</h2>
+          <p class="modal-sub">Amaran automatik aktif apabila baki stok ≤ 10%.</p>
+        </div>
+        <button id="btn-stock-close" class="modal-close" type="button" aria-label="Tutup panel stok">×</button>
+      </div>
+
+      <div id="stock-list" class="stock-list"></div>
+
+      <div class="upgrade-box">
+        <div>
+          <div class="upgrade-title">🪑 Tambah Meja Bistro (+2 Kerusi)</div>
+          <div id="upgrade-seat-desc" class="upgrade-sub">Kapasiti semasa: 4 kerusi (2 meja).</div>
+        </div>
+        <button id="btn-buy-table" class="modal-action-btn" type="button">Beli • RM 45.00</button>
+      </div>
+
+      <div id="emergency-box" class="emergency-box hidden">
+        <span>Modal tidak cukup untuk beli stok?</span>
+        <button id="btn-emergency-loan" class="modal-action-btn secondary" type="button">Bantuan +RM 30.00</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Modal: Daily Sales Ledger -->
+  <div id="ledger-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="ledger-modal-title">
+    <div class="glass-panel modal-card modal-wide">
+      <div class="modal-head">
+        <div>
+          <h2 id="ledger-modal-title" class="modal-title">Ledger Jualan Harian</h2>
+          <p id="ledger-day-label" class="modal-sub">Hari 1 • Rekod jualan &amp; perbelanjaan stok</p>
+        </div>
+        <div class="modal-head-actions">
+          <button id="btn-new-day" class="modal-action-btn secondary" type="button">Tutup Hari</button>
+          <button id="btn-ledger-close" class="modal-close" type="button" aria-label="Tutup ledger">×</button>
+        </div>
+      </div>
+
+      <div class="ledger-summary-grid">
+        <div class="ledger-kpi">
+          <span class="kpi-label">Jualan Kasar</span>
+          <span id="ledger-revenue" class="kpi-value positive">RM 0.00</span>
+        </div>
+        <div class="ledger-kpi">
+          <span class="kpi-label">Kos Stok / Kedai</span>
+          <span id="ledger-expense" class="kpi-value negative">RM 0.00</span>
+        </div>
+        <div class="ledger-kpi">
+          <span class="kpi-label">Untung Bersih</span>
+          <span id="ledger-profit" class="kpi-value">RM 0.00</span>
+        </div>
+        <div class="ledger-kpi">
+          <span class="kpi-label">Ringkasan Cawan</span>
+          <span id="ledger-breakdown" class="kpi-sub-val">0 Panas • 0 Ais<br/>0 Dine-In • 0 Bungkus</span>
+        </div>
+      </div>
+
+      <div class="ledger-table-wrap">
+        <table class="ledger-table">
+          <thead>
+            <tr>
+              <th>Masa</th>
+              <th>Butiran</th>
+              <th>Jenis</th>
+              <th class="num">Jumlah</th>
+            </tr>
+          </thead>
+          <tbody id="ledger-tbody"></tbody>
+        </table>
+      </div>
+
+      <div id="ledger-history-wrap" class="ledger-history hidden">
+        <h3 class="history-title">Sejarah Hari Lepas</h3>
+        <div id="ledger-history-list" class="history-list"></div>
+      </div>
+    </div>
+  </div>
 
   <!-- Bottom Bar: Camera Presets + Live Online Radio Player -->
   <footer class="hud-bottom">
